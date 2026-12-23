@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Лапки и Грядки — Paws &amp; Patches</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <!-- Telegram Mini Apps SDK (safe no-op in standalone/itch.io browsers) -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Опционально: раскомментируйте для рекламы Adsgram внутри Telegram -->
+  <!-- <script src="https://sad.adsgram.ai/js/sad.min.js"></script> -->
+  <script>
+    window.GAME_CONFIG = {
+      starsBackendUrl: "",            // URL Cloudflare Worker: https://<worker>.workers.dev/create-invoice
+      adsgramRewardedBlockId: "",     // blockId rewarded из кабинета Adsgram
+      adsgramInterstitialBlockId: "", // blockId interstitial из кабинета Adsgram
+      debug: false
+    };
+  </script>
+</head>
+<body>
+  <div id="app">
+    <header id="top-bar">
+      <div class="top-left">
+        <div class="coin-pill" title="Монеты">
+          <span class="pill-icon"><span class="ico-coin" aria-hidden="true"></span></span>
+          <span id="hdr-coins">0</span>
+        </div>
+        <div class="paw-pill hidden" id="hdr-paw-wrap" title="Золотые лапки">
+          <span class="pill-icon"><img class="ui-ico ui-ico-sm" src="assets/ico_paw.png" alt="" /></span>
+          <span id="hdr-paws">0</span>
+        </div>
+        <button id="btn-shop" class="hdr-icon-btn hdr-shop-btn hidden" title="Магазин лапок" type="button">★</button>
+      </div>
+      <div class="top-right">
+        <button id="btn-calendar" class="hdr-icon-btn hdr-gift-btn" title="Календарь наград">
+          <img class="ui-ico" src="assets/ico_gift.png" alt="" /><span id="dot-calendar" class="pulse-dot hidden"></span>
+        </button>
+        <button id="btn-lab" class="hdr-icon-btn hdr-lab-btn" title="Лаборатория">
+          <img class="ui-ico" src="assets/ico_lab.png" alt="" /><span id="dot-lab" class="pulse-dot hidden"></span>
+        </button>
+        <button id="btn-collection" class="hdr-icon-btn" title="Коллекция">
+          <img class="ui-ico" src="assets/ico_trophy.png" alt="" /><span id="dot-collection" class="pulse-dot hidden"></span>
+        </button>
+        <button id="btn-leaderboard" class="hdr-icon-btn" title="Рейтинг"><img class="ui-ico" src="assets/ico_chart.png" alt="" /></button>
+        <button id="btn-settings" class="hdr-icon-btn" title="Настройки"><img class="ui-ico" src="assets/ico_gear.png" alt="" /></button>
+      </div>
+    </header>
+
+    <div id="status-strip">
+      <div id="event-chip" class="status-chip hidden"></div>
+      <div id="boost-chips" class="boost-chips"></div>
+    </div>
+
+    <div id="onboarding-banner" class="hidden"></div>
+
+    <main id="viewport"></main>
+
+    <nav id="bottom-nav">
+      <button class="nav-btn active" data-tab="map"><span><img class="ui-ico ui-ico-nav" src="assets/ico_map.png" alt="" /></span><small data-i18n="nav_map">Карта</small></button>
+      <button class="nav-btn" data-tab="upgrades"><span><img class="ui-ico ui-ico-nav" src="assets/ico_upgrade.png" alt="" /></span><small data-i18n="nav_upgrades">Улучш.</small></button>
+      <button class="nav-btn" data-tab="market"><span><img class="ui-ico ui-ico-nav" src="assets/ico_market.png" alt="" /></span><small data-i18n="nav_market">Рынок</small></button>
+      <button class="nav-btn" data-tab="orders"><span><img class="ui-ico ui-ico-nav" src="assets/ico_orders.png" alt="" /></span><small data-i18n="nav_orders">Заказы</small></button>
+      <button class="nav-btn" data-tab="tech"><span><img class="ui-ico ui-ico-nav" src="assets/ico_tech.png" alt="" /></span><small data-i18n="nav_tech">Техно</small></button>
+      <button class="nav-btn" data-tab="fair" id="nav-fair"><span><img class="ui-ico ui-ico-nav" src="assets/ico_fair.png" alt="" /></span><small data-i18n="nav_fair">Ярмарка</small></button>
+    </nav>
+
+    <div id="modal-root" class="hidden"></div>
+    <div id="toast-root"></div>
+
+    <!-- Debug Log Overlay (only shown with ?debug=1 or GAME_CONFIG.debug=true) -->
+    <div id="boot-log-panel" class="hidden">
+      <div class="boot-log-head">
+        <span>Boot Log</span>
+        <div>
+          <button id="boot-log-copy" type="button">Copy</button>
+          <button id="boot-log-close" type="button">✕</button>
+        </div>
+      </div>
+      <pre id="boot-log-content"></pre>
+    </div>
+  </div>
+
+  <script src="js/boot.js"></script>
+</body>
+</html>
