@@ -1,0 +1,1267 @@
+window.GameModules.register("core", (GM) => {
+  const data = GM.get("data");
+  const sdk = GM.get("sdk");
+  const i18n = GM.get("i18n");
+
+  const SAVE_KEY = "paws_patches_save_v8";
+  const CORRUPT_BACKUP_KEY = "paws_patches_save_corrupt_backup";
+  let corruptRecovered = false;
+  let state = null;
+  let cloudLocked = false;
+  let lastScoreSubmitAt = 0;
+  const SCORE_THROTTLE_MS = 30000;
+
+  function maybeSubmitScore(force = false) {
+    if (!sdk || !state) return;
+    const fn = typeof sdk.submitScore === "function" ? sdk.submitScore : (typeof sdk.submitScores === "function" ? sdk.submitScores : null);
+    if (!fn) return;
+    const now = Date.now();
+    if (!force && now - lastScoreSubmitAt < SCORE_THROTTLE_MS) return;
+    lastScoreSubmitAt = now;
+    try {
+      const res = fn(state.totalGoldenPaws, state.totalEarned, force);
+      if (res && typeof res.catch === "function") res.catch(() => {});
+    } catch (_) {}
+  }
+  let pausedReasons = new Set();
+  let lastTickTime = Date.now();
+  let activeEvent = null;
+  let audioCtx = null;
+  const lastSoundAt = {};
+  let listeners = [];
+
+  function defaultState() {
+    const zones = {};
+    const stock = {};
+    const autoSell = {};
+    const crafted = {};
+    for (const z of data.ZONES) {
+      zones[z.id] = { unlocked: z.id === "wheat", level: z.id === "wheat" ? 1 : 0, progress: 0, isWorking: false };
+      stock[z.id] = 0;
+      autoSell[z.id] = z.tier === 1;
+      crafted[z.id] = 0;
+    }
+    return {
+      version: 8,
+      updatedAt: Date.now(),
+      maxSeenAt: Date.now(),
+      coins: 25,
+      totalEarned: 25,
+      runEarned: 25,
+      goldenPaws: 0,
+      totalGoldenPaws: 0,
+      prestigeCount: 0,
+      autoManagerEnabled: false,
+      activeMapRegion: "farm",
+      zones,
+      stock,
+      autoSell,
+      craftedCounts: crafted,
+      tech: {},
+      talents: {},
+      orders: [],
+      vipOrder: null,
+      activeBoosts: { incomeUntil: 0, speedUntil: 0 },
+      loginStreak: 0,
+      lastLoginDate: "",
+      labSlots: [null, null, null],
+      labIncomeBonus: 0,
+      labSpeedBonus: 0,
+      ownedHelpers: {},
+      assignedHelpers: {},
+      ownedDecor: {},
+      achievementTiers: {},
+      lastFreeRecruitDate: "",
+      soundOn: true,
+      noAds: false,
+      shopHighlight: false,
+      shopHighlightSeen: false,
+      shopHighlightReason: "",
+      processedGrants: {},
+      referrerId: "",
+      referralBonusClaimed: false,
+      referralInviterRewarded: false,
+      adStats: { day: "", rewardedCount: 0, lastRewardedAt: 0 },
+      dailyQuests: {
+        lastDayKey: "",
+        baseline: { totalEarned: 0, taps: 0, ordersDone: 0 },
+        targets: { coins: 500, taps: 25, orders: 2 },
+        rewards: { coins: 150, taps: 120, orders: 280 },
+        claimed: { coins: false, taps: false, orders: false },
+        allBonusClaimed: false,
+        weeklyCompletedDays: 0,
+        weeklyClaimedDay: ""
+      },
+      onboardStep: 1,
+      stats: { taps: 0, totalCrafted: 0, ordersDone: 0 },
+      mapEventCooldown: 55
+    };
+  }
+
+  function migrateState(raw) {
+    const s = defaultState();
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return s;
+    const copyNums = ["coins", "totalEarned", "runEarned", "goldenPaws", "totalGoldenPaws", "prestigeCount", "loginStreak", "labIncomeBonus", "labSpeedBonus", "onboardStep", "updatedAt", "maxSeenAt"];
+    for (const k of copyNums) {
+      if (Number.isFinite(raw[k])) s[k] = Math.max(0, raw[k]);
+    }
+    if (typeof raw.lastLoginDate === "string") s.lastLoginDate = raw.lastLoginDate;
+    if (typeof raw.lastFreeRecruitDate === "string") s.lastFreeRecruitDate = raw.lastFreeRecruitDate;
+    if (typeof raw.soundOn === "boolean") s.soundOn = raw.soundOn;
+    if (typeof raw.noAds === "boolean") s.noAds = raw.noAds;
+    if (typeof raw.shopHighlight === "boolean") s.shopHighlight = raw.shopHighlight;
+    if (typeof raw.shopHighlightSeen === "boolean") s.shopHighlightSeen = raw.shopHighlightSeen;
+    if (typeof raw.shopHighlightReason === "string") s.shopHighlightReason = raw.shopHighlightReason.slice(0, 32);
+    if (raw.processedGrants && typeof raw.processedGrants === "object") {
+      for (const [cid, ts] of Object.entries(raw.processedGrants)) {
+        if (typeof cid === "string" && cid.length > 0 && cid.length <= 128) s.processedGrants[cid] = Number.isFinite(ts) ? ts : 0;
+      }
+      const ids = Object.keys(s.processedGrants);
+      if (ids.length > 2000) {
+        ids.sort((a, b) => s.processedGrants[a] - s.processedGrants[b]);
+        for (const cid of ids.slice(0, ids.length - 2000)) delete s.processedGrants[cid];
+      }
+    }
+    if (typeof raw.autoManagerEnabled === "boolean") s.autoManagerEnabled = raw.autoManagerEnabled;
+    if (raw.activeMapRegion === "island") s.activeMapRegion = "island";
+
+    for (const z of data.ZONES) {
+      if (raw.zones && raw.zones[z.id]) {
+        const rz = raw.zones[z.id];
+        s.zones[z.id] = {
+          unlocked: !!rz.unlocked,
+          level: Math.max(0, Number.isFinite(rz.level) ? Math.floor(rz.level) : 0),
+          progress: Number.isFinite(rz.progress) ? Math.min(0.999, Math.max(0, rz.progress)) : 0,
+          isWorking: !!rz.isWorking
+        };
+      }
+      if (raw.stock && Number.isFinite(raw.stock[z.id])) s.stock[z.id] = Math.max(0, Math.floor(raw.stock[z.id]));
+      if (raw.autoSell && typeof raw.autoSell[z.id] === "boolean") s.autoSell[z.id] = raw.autoSell[z.id];
+      if (raw.craftedCounts && Number.isFinite(raw.craftedCounts[z.id])) s.craftedCounts[z.id] = Math.max(0, Math.floor(raw.craftedCounts[z.id]));
+    }
+    if (raw.tech && typeof raw.tech === "object") {
+      for (const tDef of data.TECHS) {
+        const v = Number(raw.tech[tDef.id]);
+        if (Number.isFinite(v) && v > 0) s.tech[tDef.id] = Math.min(tDef.max, Math.floor(v));
+      }
+    }
+    if (raw.talents && typeof raw.talents === "object") {
+      for (const tDef of data.TALENTS) {
+        const v = Number(raw.talents[tDef.id]);
+        if (Number.isFinite(v) && v > 0) s.talents[tDef.id] = Math.min(tDef.max, Math.floor(v));
+      }
+    }
+    if (raw.ownedHelpers && typeof raw.ownedHelpers === "object") {
+      const validHelpers = new Set(data.HELPERS.map(h => h.id));
+      for (const [id, count] of Object.entries(raw.ownedHelpers)) {
+        if (validHelpers.has(id) && Number.isFinite(count) && count > 0) s.ownedHelpers[id] = Math.floor(count);
+      }
+    }
+    if (raw.assignedHelpers && typeof raw.assignedHelpers === "object") {
+      // One cat can work in only one unlocked zone. Drop stale/invalid bindings.
+      const usedHelpers = new Set();
+      for (const z of data.ZONES) {
+        const hid = raw.assignedHelpers[z.id];
+        if (typeof hid !== "string" || !s.ownedHelpers[hid] || usedHelpers.has(hid)) continue;
+        if (!s.zones[z.id] || !s.zones[z.id].unlocked) continue;
+        s.assignedHelpers[z.id] = hid;
+        usedHelpers.add(hid);
+      }
+    }
+    if (raw.ownedDecor && typeof raw.ownedDecor === "object") s.ownedDecor = { ...raw.ownedDecor };
+    if (raw.achievementTiers && typeof raw.achievementTiers === "object") s.achievementTiers = { ...raw.achievementTiers };
+    if (raw.activeBoosts && typeof raw.activeBoosts === "object") {
+      s.activeBoosts.incomeUntil = Number.isFinite(raw.activeBoosts.incomeUntil) ? raw.activeBoosts.incomeUntil : 0;
+      s.activeBoosts.speedUntil = Number.isFinite(raw.activeBoosts.speedUntil) ? raw.activeBoosts.speedUntil : 0;
+    }
+    if (Array.isArray(raw.labSlots)) s.labSlots = raw.labSlots.slice(0, 3);
+    if (raw.stats && typeof raw.stats === "object") s.stats = { ...s.stats, ...raw.stats };
+    if (Array.isArray(raw.orders)) s.orders = raw.orders;
+    if (raw.vipOrder) s.vipOrder = raw.vipOrder;
+    if (typeof raw.referrerId === "string" && /^[A-Za-z0-9_-]{1,32}$/.test(raw.referrerId)) s.referrerId = raw.referrerId;
+    s.referralBonusClaimed = Boolean(raw.referralBonusClaimed);
+    s.referralInviterRewarded = Boolean(raw.referralInviterRewarded);
+    if (raw.adStats && typeof raw.adStats === "object") {
+      s.adStats = {
+        day: typeof raw.adStats.day === "string" ? raw.adStats.day.slice(0, 10) : "",
+        rewardedCount: Number.isFinite(raw.adStats.rewardedCount) && raw.adStats.rewardedCount >= 0 ? Math.floor(raw.adStats.rewardedCount) : 0,
+        lastRewardedAt: Number.isFinite(raw.adStats.lastRewardedAt) && raw.adStats.lastRewardedAt >= 0 ? raw.adStats.lastRewardedAt : 0
+      };
+    }
+
+    if (raw.dailyQuests && typeof raw.dailyQuests === "object") {
+      const rq = raw.dailyQuests;
+      const num = (v, fb = 0) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : fb);
+      s.dailyQuests = {
+        lastDayKey: typeof rq.lastDayKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rq.lastDayKey) ? rq.lastDayKey : "",
+        baseline: {
+          totalEarned: rq.baseline ? num(rq.baseline.totalEarned, 0) : 0,
+          taps: rq.baseline ? num(rq.baseline.taps, 0) : 0,
+          ordersDone: rq.baseline ? num(rq.baseline.ordersDone, 0) : 0
+        },
+        targets: {
+          coins: rq.targets ? Math.max(1, num(rq.targets.coins, 500)) : 500,
+          taps: rq.targets ? Math.max(1, num(rq.targets.taps, 25)) : 25,
+          orders: rq.targets ? Math.max(1, num(rq.targets.orders, 2)) : 2
+        },
+        rewards: {
+          coins: rq.rewards ? Math.max(1, num(rq.rewards.coins, 150)) : 150,
+          taps: rq.rewards ? Math.max(1, num(rq.rewards.taps, 120)) : 120,
+          orders: rq.rewards ? Math.max(1, num(rq.rewards.orders, 280)) : 280
+        },
+        claimed: {
+          coins: Boolean(rq.claimed && rq.claimed.coins),
+          taps: Boolean(rq.claimed && rq.claimed.taps),
+          orders: Boolean(rq.claimed && rq.claimed.orders)
+        },
+        allBonusClaimed: Boolean(rq.allBonusClaimed),
+        weeklyCompletedDays: Math.min(7, num(rq.weeklyCompletedDays, 0)),
+        weeklyClaimedDay: typeof rq.weeklyClaimedDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rq.weeklyClaimedDay) ? rq.weeklyClaimedDay : ""
+      };
+    }
+
+    // Ensure wheat is always unlocked
+    if (!s.zones.wheat.unlocked) {
+      s.zones.wheat.unlocked = true;
+      s.zones.wheat.level = Math.max(1, s.zones.wheat.level || 1);
+    }
+    return s;
+  }
+
+  function loadLocal() {
+    let txt = null;
+    try {
+      txt = localStorage.getItem(SAVE_KEY);
+      if (txt) return migrateState(JSON.parse(txt));
+    } catch (e) {
+      GM.log("WARN", "localStorage load failed", e);
+      if (txt) {
+        try { localStorage.setItem(CORRUPT_BACKUP_KEY, txt); } catch (_) {}
+        corruptRecovered = true;
+        try { notify("toast", i18n.t("save_corrupt_recovered")); } catch (_) {}
+      }
+    }
+    return defaultState();
+  }
+
+  function utf8ToBase64(str) {
+    if (typeof btoa === "function") {
+      return btoa(unescape(encodeURIComponent(str)));
+    }
+    return Buffer.from(str, "utf8").toString("base64");
+  }
+
+  function base64ToUtf8(b64) {
+    if (typeof atob === "function") {
+      return decodeURIComponent(escape(atob(b64)));
+    }
+    return Buffer.from(b64, "base64").toString("utf8");
+  }
+
+  function exportSaveCode() {
+    const clean = migrateState(state || defaultState());
+    // Never include any user/referral IDs or personal identifiers in export code
+    delete clean.referrerId;
+    const payload = JSON.stringify({ v: 8, state: clean });
+    return "PP8:" + utf8ToBase64(payload);
+  }
+
+  function parseSaveCode(code) {
+    if (typeof code !== "string") return { ok: false, reason: "empty" };
+    let trimmed = code.trim();
+    if (!trimmed) return { ok: false, reason: "empty" };
+    const colonIdx = trimmed.indexOf(":");
+    if (colonIdx !== -1) {
+      const prefix = trimmed.slice(0, colonIdx);
+      if (prefix !== "PP8") return { ok: false, reason: "unsupported_version" };
+      trimmed = trimmed.slice(colonIdx + 1).trim();
+    }
+    if (!trimmed || !/^[A-Za-z0-9+/=\s]+$/.test(trimmed)) {
+      return { ok: false, reason: "invalid_base64" };
+    }
+    let decoded;
+    try {
+      decoded = base64ToUtf8(trimmed.replace(/\s+/g, ""));
+    } catch (_) {
+      return { ok: false, reason: "invalid_base64" };
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(decoded);
+    } catch (_) {
+      return { ok: false, reason: "invalid_json" };
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ok: false, reason: "invalid_format" };
+    }
+    let rawState = parsed;
+    if ("state" in parsed && "v" in parsed) {
+      if (parsed.v !== 8) return { ok: false, reason: "unsupported_version" };
+      if (!parsed.state || typeof parsed.state !== "object" || Array.isArray(parsed.state)) {
+        return { ok: false, reason: "invalid_format" };
+      }
+      rawState = parsed.state;
+    } else if (!("coins" in rawState) && !("totalEarned" in rawState) && !("goldenPaws" in rawState) && !("zones" in rawState)) {
+      return { ok: false, reason: "invalid_format" };
+    }
+    const migrated = migrateState(rawState);
+    migrated.referrerId = null;
+    return { ok: true, state: migrated };
+  }
+
+  function importSaveCode(code) {
+    const res = parseSaveCode(code);
+    if (!res.ok) return res;
+    state = res.state;
+    ensureOrders();
+    saveGame(true);
+    notify("rebuild");
+    return { ok: true };
+  }
+
+  function consumeCorruptRecovered() {
+    const v = corruptRecovered;
+    corruptRecovered = false;
+    return v;
+  }
+
+  function setCloudLock(val) {
+    cloudLocked = Boolean(val);
+  }
+
+  function saveGame(forceCloud = false) {
+    if (!state) return;
+    const now = Date.now();
+    state.updatedAt = now;
+    if (!Number.isFinite(state.maxSeenAt) || now > state.maxSeenAt) state.maxSeenAt = now;
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    } catch (e) {
+      GM.log("WARN", "localStorage save failed", e);
+    }
+    if (sdk && !cloudLocked) sdk.saveCloud(state, forceCloud);
+  }
+
+
+  function grantPurchase(productId) {
+    if (productId === "paws_10") {
+      state.goldenPaws += 10;
+      state.totalGoldenPaws += 10;
+      trackEvent("iap_grant", { product: productId });
+      playSfx("milestone");
+      saveGame(true);
+      maybeSubmitScore();
+      notify("toast", "+10 🐾");
+      return true;
+    }
+    if (productId === "paws_50") {
+      state.goldenPaws += 50;
+      state.totalGoldenPaws += 50;
+      trackEvent("iap_grant", { product: productId });
+      playSfx("milestone");
+      saveGame(true);
+      maybeSubmitScore();
+      notify("toast", "+50 🐾");
+      return true;
+    }
+    if (productId === "starter_pack") {
+      addCoins(25000);
+      state.goldenPaws += 20;
+      state.totalGoldenPaws += 20;
+      trackEvent("iap_grant", { product: productId });
+      playSfx("milestone");
+      saveGame(true);
+      maybeSubmitScore();
+      notify("toast", "+25K 💰 +20 🐾");
+      return true;
+    }
+    if (productId === "no_ads") {
+      state.noAds = true;
+      trackEvent("iap_grant", { product: productId });
+      playSfx("milestone");
+      saveGame(true);
+      notify("toast", i18n.t("ads_removed"));
+      return true;
+    }
+    return false;
+  }
+
+  // Apply server-confirmed Telegram Stars grants. Each chargeId is applied at most once.
+  // Returns the number of newly applied grants.
+  function applyGrants(grants) {
+    if (!Array.isArray(grants) || !grants.length) return 0;
+    let applied = 0;
+    for (const g of grants) {
+      if (!g || typeof g.chargeId !== "string" || !g.chargeId || g.chargeId.length > 128) continue;
+      if (state.processedGrants[g.chargeId]) continue;
+      if (g.productId === "no_ads") {
+        if (state.noAds) {
+          state.processedGrants[g.chargeId] = Date.now(); // acknowledge duplicate so server can prune it
+          continue;
+        }
+        state.noAds = true;
+      } else if (g.productId === "paws_10") {
+        state.goldenPaws += 10;
+        state.totalGoldenPaws += 10;
+      } else if (g.productId === "paws_50") {
+        state.goldenPaws += 50;
+        state.totalGoldenPaws += 50;
+      } else if (g.productId === "starter_pack") {
+        addCoins(25000);
+        state.goldenPaws += 5;
+        state.totalGoldenPaws += 5;
+      } else {
+        continue;
+      }
+      state.processedGrants[g.chargeId] = Date.now();
+      applied++;
+      trackEvent("iap_grant", { product: g.productId });
+    }
+    if (applied > 0) {
+      playSfx("milestone");
+      saveGame(true);
+      maybeSubmitScore();
+      notify("rebuild");
+    }
+    return applied;
+  }
+
+  async function syncGrants() {
+    if (!sdk || typeof sdk.claimGrants !== "function") return { ok: false, applied: 0 };
+    const res = await sdk.claimGrants();
+    if (!res || !res.ok) return { ok: false, applied: 0 };
+    const applied = applyGrants(res.grants);
+    if (typeof sdk.ackGrants === "function" && Array.isArray(res.grants) && res.grants.length) {
+      const ackIds = res.grants
+        .filter((g) => g && typeof g.chargeId === "string" && state.processedGrants[g.chargeId])
+        .map((g) => g.chargeId);
+      if (ackIds.length) {
+        try { await sdk.ackGrants(ackIds); } catch (_) {}
+      }
+    }
+    return { ok: true, applied };
+  }
+
+  let offlineAwarded = false;
+
+  function applyOfflineEarnings(now) {
+    if (offlineAwarded || !state) return 0;
+    const prevMaxSeen = Number.isFinite(state.maxSeenAt) ? state.maxSeenAt : (state.updatedAt || now);
+    const awaySec = Math.floor((now - (state.updatedAt || now)) / 1000);
+    if (now >= prevMaxSeen && awaySec > 25) {
+      const capHours = Math.min(24, 4 + (state.tech.sleep || 0) * 2 + (state.talents.paw_offline || 0) * 2);
+      const eff = 0.45 + (state.talents.paw_offline || 0) * 0.1;
+      const usedSec = Math.min(awaySec, capHours * 3600);
+      const ecoPerSec = getEconomyStats().totalIncomePerSec;
+      let noReqPerSec = 0;
+      for (const z of data.ZONES) {
+        if (state.zones[z.id].unlocked && Object.keys(z.req).length === 0) {
+          noReqPerSec += getZoneUnitPrice(z) / getZoneCycleTime(z);
+        }
+      }
+      const estPerSec = ecoPerSec > 0 ? Math.max(ecoPerSec, noReqPerSec) : noReqPerSec;
+      const gained = Math.round(estPerSec * usedSec * eff);
+      if (gained > 10) {
+        offlineAwarded = true;
+        addCoins(gained);
+        setTimeout(() => notify("offline", { gained, sec: usedSec }), 350);
+        if (now > prevMaxSeen) state.maxSeenAt = now;
+        return gained;
+      }
+    }
+    if (now > prevMaxSeen) state.maxSeenAt = now;
+    return 0;
+  }
+
+  function applyRemoteSave(remote) {
+    const prevTs = (state && state.updatedAt) || 0;
+    const remoteTs = remote && Number.isFinite(remote.updatedAt) ? remote.updatedAt : 0;
+    state = migrateState(remote);
+    if (remoteTs > prevTs && !offlineAwarded) {
+      applyOfflineEarnings(Date.now());
+    }
+    saveGame(false);
+    notify("rebuild");
+  }
+
+  function playSfx(type) {
+    if (!state || !state.soundOn || pausedReasons.size > 0) return;
+    const now = Date.now();
+    if (now - (lastSoundAt[type] || 0) < 95) return;
+    lastSoundAt[type] = now;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      const t = audioCtx.currentTime;
+      const freq = type === "tap" ? 520 : type === "buy" ? 660 : type === "milestone" ? 880 : 440;
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.25, t + 0.08);
+      gain.gain.setValueAtTime(0.06, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      osc.start(t);
+      osc.stop(t + 0.13);
+    } catch (_) {}
+  }
+
+  function setPaused(val, reason) {
+    if (val) pausedReasons.add(reason);
+    else pausedReasons.delete(reason);
+    if (audioCtx) {
+      if (pausedReasons.size > 0) audioCtx.suspend().catch(() => {});
+      else audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function getRotatingEvent() {
+    const d = new Date();
+    const day = d.getUTCDay();
+    if (day === 0 || day === 6) return { id: "rush", incomeAll: 1.5 };
+    const idx = d.getUTCDate() % 3;
+    if (idx === 0) return { id: "angler", zone: "fish", mult: 2.0 };
+    if (idx === 1) return { id: "bakery", zones: ["bun", "cake"], mult: 1.6 };
+    return { id: "tea", region: "island", mult: 1.5 };
+  }
+
+  function getMilestoneInfo(level) {
+    let stars = 0;
+    let next = null;
+    for (const m of data.MILESTONES) {
+      if (level >= m) stars++;
+      else { next = m; break; }
+    }
+    return { stars, next, maxed: next === null, mult: Math.pow(1.35, stars) };
+  }
+
+  function getDecorBonus() {
+    let sum = 0;
+    for (const d of data.DECOR) {
+      if (state.ownedDecor[d.id]) sum += d.bonus;
+    }
+    return sum;
+  }
+
+  function getHelperBonus(zoneId) {
+    const hid = state.assignedHelpers[zoneId];
+    if (!hid) return { income: 1, speed: 1, double: 0 };
+    const h = data.HELPERS.find(x => x.id === hid);
+    const lv = state.ownedHelpers[hid] || 0;
+    if (!h || lv <= 0) return { income: 1, speed: 1, double: 0 };
+    const scale = 1 + (lv - 1) * 0.25;
+    if (h.bonusType === "income") return { income: 1 + h.val * scale, speed: 1, double: 0 };
+    if (h.bonusType === "speed") return { income: 1, speed: 1 + h.val * scale, double: 0 };
+    return { income: 1, speed: 1, double: Math.min(0.8, h.val * scale) };
+  }
+
+  function getZoneUnitPrice(z) {
+    const zs = state.zones[z.id];
+    const lvl = Math.max(1, zs.level);
+    const ms = getMilestoneInfo(lvl);
+    const helper = getHelperBonus(z.id);
+    const ev = getRotatingEvent();
+    let evMult = ev.incomeAll || 1;
+    if (ev.zone === z.id) evMult *= ev.mult;
+    if (ev.zones && ev.zones.includes(z.id)) evMult *= ev.mult;
+    if (ev.region === z.region) evMult *= ev.mult;
+
+    const techGlobal = 1 + (state.tech.gold || 0) * 0.15;
+    const techTier = z.tier === 1 ? 1 + (state.tech.drip || 0) * 0.25 : (z.tier <= 3 ? 1 + (state.tech.ovens || 0) * 0.30 : 1);
+    const pawMult = 1 + state.goldenPaws * 0.10 + (state.talents.paw_income || 0) * 0.40;
+    const boostMult = Date.now() < state.activeBoosts.incomeUntil ? 2 : 1;
+    const decorMult = 1 + getDecorBonus();
+    const labMult = 1 + (state.labIncomeBonus || 0);
+
+    return Math.round(z.basePrice * (1 + (lvl - 1) * 0.28) * ms.mult * techGlobal * techTier * pawMult * boostMult * decorMult * labMult * helper.income * evMult);
+  }
+
+  function getZoneCycleTime(z) {
+    const zs = state.zones[z.id];
+    const helper = getHelperBonus(z.id);
+    const speedTech = 1 + (state.tech.paws || 0) * 0.10;
+    const speedPaw = 1 + (state.talents.paw_speed || 0) * 0.12;
+    const boostSpd = Date.now() < state.activeBoosts.speedUntil ? 2 : 1;
+    const msSpeed = 1 + getMilestoneInfo(zs.level).stars * 0.10;
+    const labSpd = 1 + (state.labSpeedBonus || 0);
+    return Math.max(0.45, z.baseTime / (speedTech * speedPaw * boostSpd * msSpeed * labSpd * helper.speed));
+  }
+
+  function calcUpgradeCost(z, count) {
+    const zs = state.zones[z.id];
+    const disc = 1 - (state.talents.paw_discount || 0) * 0.06;
+    let total = 0;
+    let bought = 0;
+    const maxIter = count === "MAX" ? 500 : count;
+    let lvl = zs.level;
+    for (let i = 0; i < maxIter; i++) {
+      const c = Math.max(1, Math.round(z.baseUpg * Math.pow(z.growth, lvl) * disc));
+      if (count === "MAX" && total + c > state.coins) break;
+      total += c;
+      lvl++;
+      bought++;
+    }
+    return { cost: total, count: bought };
+  }
+
+  function hasReq(req) {
+    for (const [k, v] of Object.entries(req || {})) {
+      if ((state.stock[k] || 0) < v) return false;
+    }
+    return true;
+  }
+
+  function consumeReq(req) {
+    for (const [k, v] of Object.entries(req || {})) {
+      state.stock[k] = Math.max(0, (state.stock[k] || 0) - v);
+    }
+  }
+
+
+  function getEconomyStats() {
+    const prodPerMin = {};
+    const consPerMin = {};
+    const netPerMin = {};
+    let totalIncomePerSec = 0;
+
+    for (const z of data.ZONES) {
+      prodPerMin[z.id] = 0;
+      consPerMin[z.id] = 0;
+      netPerMin[z.id] = 0;
+    }
+
+    for (const z of data.ZONES) {
+      const zs = state.zones[z.id];
+      if (!zs || !zs.unlocked) continue;
+      const cycle = getZoneCycleTime(z);
+      const ratePerMin = 60 / cycle;
+      const helper = getHelperBonus(z.id);
+      const avgOut = 1 + (helper.double || 0);
+      prodPerMin[z.id] += ratePerMin * avgOut;
+
+      for (const [reqId, qty] of Object.entries(z.req || {})) {
+        consPerMin[reqId] += ratePerMin * qty;
+      }
+    }
+
+    for (const z of data.ZONES) {
+      const zs = state.zones[z.id];
+      if (!zs || !zs.unlocked) continue;
+      netPerMin[z.id] = prodPerMin[z.id] - consPerMin[z.id];
+      if (state.autoSell[z.id] && netPerMin[z.id] > 0) {
+        totalIncomePerSec += (netPerMin[z.id] / 60) * getZoneUnitPrice(z);
+      }
+    }
+
+    return {
+      prodPerMin,
+      consPerMin,
+      netPerMin,
+      totalIncomePerSec,
+      totalIncomePerMin: totalIncomePerSec * 60
+    };
+  }
+
+  function getReserveFor(itemId) {
+    let need = 0;
+    for (const z of data.ZONES) {
+      if (state.zones[z.id].unlocked && z.req && z.req[itemId]) {
+        need += z.req[itemId] * 3;
+      }
+    }
+    return need;
+  }
+
+  function addGoldenPaws(amount) {
+    const n = Number(amount);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    const add = Math.floor(n);
+    if (add <= 0) return 0;
+    state.goldenPaws += add;
+    state.totalGoldenPaws += add;
+    maybeSubmitScore();
+    return add;
+  }
+
+  function processReferral(rawStartParam, currentUserId = "") {
+    if (!state) return { ok: false, reason: "no_state" };
+    if (state.referralBonusClaimed || state.referrerId) {
+      return { ok: false, reason: "already_claimed" };
+    }
+    const raw = typeof rawStartParam === "string" ? rawStartParam.trim() : "";
+    const m = /^ref_([A-Za-z0-9_-]{1,32})$/.exec(raw);
+    if (!m) return { ok: false, reason: "invalid_param" };
+    const refId = m[1];
+    const me = currentUserId !== undefined && currentUserId !== null ? String(currentUserId).trim() : "";
+    if (me && refId === me) return { ok: false, reason: "self_referral" };
+
+    state.referrerId = refId;
+    state.referralBonusClaimed = true;
+    addGoldenPaws(3);
+    trackEvent("referral_start", { hasRef: true });
+    trackEvent("referral_reward", { paws: 3, role: "invitee" });
+    playSfx("milestone");
+    saveGame(true);
+    return { ok: true, referrerId: refId, paws: 3 };
+  }
+
+  function addCoins(amount) {
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    state.coins += amount;
+    state.totalEarned += amount;
+    state.runEarned += amount;
+  }
+
+  function completeCycle(z) {
+    const zs = state.zones[z.id];
+    const helper = getHelperBonus(z.id);
+    const amount = Math.random() < helper.double ? 2 : 1;
+    zs.isWorking = false;
+    state.craftedCounts[z.id] = (state.craftedCounts[z.id] || 0) + amount;
+    state.stats.totalCrafted = (state.stats.totalCrafted || 0) + amount;
+
+    if (state.autoSell[z.id]) {
+      const reserve = getReserveFor(z.id);
+      const cur = state.stock[z.id] || 0;
+      const space = Math.max(0, reserve - cur);
+      const toStock = Math.min(amount, space);
+      const toSell = amount - toStock;
+      if (toStock > 0) state.stock[z.id] = cur + toStock;
+      if (toSell > 0) addCoins(getZoneUnitPrice(z) * toSell);
+    } else {
+      state.stock[z.id] = (state.stock[z.id] || 0) + amount;
+    }
+    if (state.stats.totalCrafted === amount) trackEvent("first_craft", { zone: z.id });
+  }
+
+  function tickSimulation(dt) {
+    if (!state || pausedReasons.size > 0) return;
+
+    // Auto-manager (Talent)
+    if (state.talents.paw_auto && state.autoManagerEnabled) {
+      for (const id of ["wheat", "milk", "fish"]) {
+        const z = data.getZone(id);
+        if (state.zones[id].unlocked) {
+          const c = calcUpgradeCost(z, 1);
+          if (state.coins >= c.cost && state.coins > 100) buyUpgrade(id, 1, true);
+        }
+      }
+    }
+
+    for (const z of data.ZONES) {
+      const zs = state.zones[z.id];
+      if (!zs.unlocked) continue;
+      if (zs.progress === 0 && !zs.isWorking) {
+        if (Object.keys(z.req).length > 0) {
+          if (!hasReq(z.req)) continue;
+          consumeReq(z.req);
+        }
+        zs.isWorking = true;
+      }
+      zs.progress += dt / getZoneCycleTime(z);
+      if (zs.progress >= 1) {
+        zs.progress = 0;
+        completeCycle(z);
+      }
+    }
+
+    // Random map event timer
+    if (!activeEvent) {
+      state.mapEventCooldown -= dt;
+      if (state.mapEventCooldown <= 0) {
+        const kinds = ["fish", "airship", "patron"];
+        activeEvent = { kind: kinds[Math.floor(Math.random() * kinds.length)], ttl: 25 };
+        state.mapEventCooldown = 70 + Math.random() * 40;
+        notify("event");
+      }
+    } else {
+      activeEvent.ttl -= dt;
+      if (activeEvent.ttl <= 0) {
+        activeEvent = null;
+        notify("event");
+      }
+    }
+  }
+
+  function tapZone(zoneId) {
+    const z = data.getZone(zoneId);
+    const zs = state.zones[zoneId];
+    if (!z || !zs || !zs.unlocked) return { ok: false, reason: "locked" };
+    if (zs.progress === 0 && !zs.isWorking && !hasReq(z.req)) {
+      return { ok: false, reason: "waiting" };
+    }
+    if (zs.progress === 0 && !zs.isWorking && Object.keys(z.req).length > 0) {
+      consumeReq(z.req);
+      zs.isWorking = true;
+    }
+    zs.progress += 0.20;
+    state.stats.taps = (state.stats.taps || 0) + 1;
+    if (state.stats.taps === 1) trackEvent("first_tap", { zone: zoneId });
+    if (state.onboardStep === 1 && zoneId === "wheat") state.onboardStep = 2;
+    if (zs.progress >= 1) {
+      zs.progress = 0;
+      completeCycle(z);
+    }
+    playSfx("tap");
+    return { ok: true };
+  }
+
+  function unlockZone(zoneId) {
+    const z = data.getZone(zoneId);
+    const zs = state.zones[zoneId];
+    if (!z || zs.unlocked || state.coins < z.unlockCost) return false;
+    state.coins -= z.unlockCost;
+    zs.unlocked = true;
+    zs.level = 1;
+    trackEvent("zone_unlock", { zone: zoneId, cost: z.unlockCost });
+    triggerShopHighlight("zone", false);
+    playSfx("milestone");
+    saveGame();
+    notify("rebuild");
+    return true;
+  }
+
+  function buyUpgrade(zoneId, mult = 1, silent = false) {
+    const z = data.getZone(zoneId);
+    const zs = state.zones[zoneId];
+    if (!z || !zs.unlocked) return false;
+    const prevStars = getMilestoneInfo(zs.level).stars;
+    const calc = calcUpgradeCost(z, mult);
+    if (calc.count <= 0 || state.coins < calc.cost) return false;
+    state.coins -= calc.cost;
+    zs.level += calc.count;
+    if (!silent) trackEvent("upgrade", { zone: zoneId, levels: calc.count, cost: calc.cost });
+    if (state.onboardStep === 2) state.onboardStep = 3;
+    const newStars = getMilestoneInfo(zs.level).stars;
+    if (!silent) {
+      playSfx(newStars > prevStars ? "milestone" : "buy");
+      if (newStars > prevStars) notify("toast", `⭐ ${i18n.t("zones." + z.id)} — ${i18n.t("lvl")} ${zs.level}!`);
+      saveGame();
+    }
+    return true;
+  }
+
+  function sellItem(zoneId, qty) {
+    const z = data.getZone(zoneId);
+    const cur = state.stock[zoneId] || 0;
+    const sell = Math.min(cur, qty);
+    if (sell <= 0) return;
+    state.stock[zoneId] -= sell;
+    addCoins(getZoneUnitPrice(z) * sell);
+    playSfx("buy");
+    saveGame();
+  }
+
+  function ensureOrders() {
+    const unlocked = data.ZONES.filter(z => state.zones[z.id].unlocked);
+    while (state.orders.length < 3 && unlocked.length > 0) {
+      const z = unlocked[Math.floor(Math.random() * unlocked.length)];
+      const qty = Math.max(1, Math.min(6, Math.ceil(Math.random() * 4)));
+      const pay = Math.round(getZoneUnitPrice(z) * qty * 1.45 * (1 + (state.tech.logis || 0) * 0.2 + (state.talents.paw_orders || 0) * 0.25));
+      state.orders.push({ id: "o_" + Math.random().toString(36).slice(2, 8), zoneId: z.id, qty, pay });
+    }
+    const now = Date.now();
+    if (!state.vipOrder || !Number.isFinite(state.vipOrder.expiresAt) || state.vipOrder.expiresAt <= now) {
+      const z = unlocked[unlocked.length - 1] || data.ZONES[0];
+      const qty = 2;
+      const orderMult = 1 + (state.tech.logis || 0) * 0.2 + (state.talents.paw_orders || 0) * 0.25;
+      const pay = Math.round(getZoneUnitPrice(z) * qty * 3.5 * orderMult);
+      state.vipOrder = { zoneId: z.id, qty, pay, paws: z.tier >= 3 ? 1 : 0, expiresAt: now + 240000 };
+    }
+  }
+
+  function completeOrder(orderId, isVip = false) {
+    if (isVip) {
+      const v = state.vipOrder;
+      if (!v || !Number.isFinite(v.expiresAt) || v.expiresAt <= Date.now()) {
+        state.vipOrder = null;
+        ensureOrders();
+        return false;
+      }
+      if (!v || (state.stock[v.zoneId] || 0) < v.qty) return false;
+      state.stock[v.zoneId] -= v.qty;
+      addCoins(v.pay);
+      if (v.paws) { state.goldenPaws += v.paws; state.totalGoldenPaws += v.paws; maybeSubmitScore(); }
+      state.stats.ordersDone = (state.stats.ordersDone || 0) + 1;
+      state.vipOrder = null;
+      ensureOrders();
+      playSfx("milestone");
+      saveGame();
+      return true;
+    }
+    const idx = state.orders.findIndex(o => o.id === orderId);
+    if (idx < 0) return false;
+    const o = state.orders[idx];
+    if ((state.stock[o.zoneId] || 0) < o.qty) return false;
+    state.stock[o.zoneId] -= o.qty;
+    addCoins(o.pay);
+    state.stats.ordersDone = (state.stats.ordersDone || 0) + 1;
+    state.orders.splice(idx, 1);
+    ensureOrders();
+    playSfx("buy");
+    saveGame();
+    return true;
+  }
+
+  function buyTech(id) {
+    const tDef = data.TECHS.find(x => x.id === id);
+    if (!tDef) return false;
+    const cur = state.tech[id] || 0;
+    if (cur >= tDef.max || state.totalEarned < tDef.gate) return false;
+    const cost = Math.round(tDef.cost * Math.pow(tDef.mult, cur));
+    if (state.coins < cost) return false;
+    state.coins -= cost;
+    state.tech[id] = cur + 1;
+    playSfx("buy");
+    saveGame();
+    return true;
+  }
+
+  function getPendingPaws() {
+    return state.runEarned >= 150000 ? Math.floor(Math.sqrt(state.runEarned / 150000)) : 0;
+  }
+
+  function triggerShopHighlight(reason, force = false) {
+    if (!state) return;
+    if (!force && state.shopHighlightSeen) return;
+    state.shopHighlight = true;
+    state.shopHighlightReason = String(reason || "progress").slice(0, 32);
+    if (force) state.shopHighlightSeen = false;
+  }
+
+  function markShopHighlightSeen() {
+    if (!state) return;
+    const wasHighlighted = Boolean(state.shopHighlight);
+    const reason = state.shopHighlightReason || "manual";
+    state.shopHighlight = false;
+    state.shopHighlightSeen = true;
+    state.shopHighlightReason = "";
+    if (wasHighlighted) trackEvent("shop_open", { reason });
+    saveGame();
+  }
+
+  function doPrestige() {
+    const gain = getPendingPaws();
+    if (gain <= 0) return false;
+    state.goldenPaws += gain;
+    state.totalGoldenPaws += gain;
+    state.prestigeCount += 1;
+    if (state.prestigeCount === 1) triggerShopHighlight("post_prestige", true);
+    state.coins = 25 + (state.talents.paw_start || 0) * 500;
+    state.runEarned = state.coins;
+    state.tech = {};
+    state.orders = [];
+    state.vipOrder = null;
+    state.activeBoosts = { incomeUntil: 0, speedUntil: 0 };
+    state.labSlots = [null, null, null];
+    state.labIncomeBonus = 0;
+    state.labSpeedBonus = 0;
+    for (const z of data.ZONES) {
+      state.zones[z.id] = { unlocked: z.id === "wheat", level: z.id === "wheat" ? 1 : 0, progress: 0, isWorking: false };
+      state.stock[z.id] = 0;
+    }
+    ensureOrders();
+    playSfx("milestone");
+    saveGame(true);
+    maybeSubmitScore();
+    notify("rebuild");
+    return true;
+  }
+
+  function buyTalent(id) {
+    const tDef = data.TALENTS.find(x => x.id === id);
+    if (!tDef) return false;
+    const cur = state.talents[id] || 0;
+    if (cur >= tDef.max || state.goldenPaws < tDef.cost) return false;
+    state.goldenPaws -= tDef.cost;
+    state.talents[id] = cur + 1;
+    playSfx("buy");
+    saveGame(true);
+    return true;
+  }
+
+  function claimMapEvent() {
+    if (!activeEvent) return null;
+    const kind = activeEvent.kind;
+    activeEvent = null;
+    let msg = "";
+    if (kind === "fish") {
+      const reward = Math.max(120, Math.round(state.runEarned * 0.08));
+      addCoins(reward);
+      msg = `🐟 +${fmt(reward)}`;
+    } else if (kind === "airship") {
+      state.activeBoosts.incomeUntil = Math.max(Date.now(), state.activeBoosts.incomeUntil) + 60000;
+      msg = i18n.t("ev_toast_income");
+    } else {
+      state.activeBoosts.speedUntil = Math.max(Date.now(), state.activeBoosts.speedUntil) + 60000;
+      msg = i18n.t("ev_toast_speed");
+    }
+    playSfx("milestone");
+    notify("toast", msg);
+    notify("event");
+    saveGame();
+    return msg;
+  }
+
+  function getTodayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function canShowInterstitial() {
+    if (!state || state.noAds) return false;
+    if ((state.prestigeCount || 0) >= 1) return true;
+    let unlocked = 0;
+    for (const z of data.ZONES) {
+      if (state.zones[z.id] && state.zones[z.id].unlocked) unlocked++;
+    }
+    return unlocked >= 5;
+  }
+
+  function hashDayKey(dayKey) {
+    let h = 2166136261;
+    for (let i = 0; i < dayKey.length; i++) {
+      h ^= dayKey.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function ensureDailyQuests(dayKey = getTodayKey()) {
+    if (!state) return null;
+    if (!state.dailyQuests || typeof state.dailyQuests !== "object") {
+      state.dailyQuests = defaultState().dailyQuests;
+    }
+    const dq = state.dailyQuests;
+    // Ignore clock rollback (earlier dates never reset quests).
+    if (dq.lastDayKey && dayKey <= dq.lastDayKey) return dq;
+
+    const h = hashDayKey(dayKey);
+    const scale = Math.max(1, Math.min(200, Math.round(Math.max(1, state.runEarned || state.totalEarned || 100) / 1000)));
+    const coinTarget = Math.max(300, scale * 400 + (h % 3) * 150);
+    const tapTarget = 25 + ((h >> 3) % 4) * 10;
+    const orderTarget = 2 + ((h >> 6) % 3);
+    const sq = Math.min(12, Math.sqrt(scale));
+
+    dq.lastDayKey = dayKey;
+    dq.baseline = {
+      totalEarned: Math.floor(state.totalEarned || 0),
+      taps: Math.floor((state.stats && state.stats.taps) || 0),
+      ordersDone: Math.floor((state.stats && state.stats.ordersDone) || 0)
+    };
+    dq.targets = { coins: coinTarget, taps: tapTarget, orders: orderTarget };
+    dq.rewards = {
+      coins: Math.max(100, Math.round(coinTarget * 0.25)),
+      taps: Math.max(120, Math.round(tapTarget * 6 * sq)),
+      orders: Math.max(250, Math.round(orderTarget * 140 * sq))
+    };
+    dq.claimed = { coins: false, taps: false, orders: false };
+    dq.allBonusClaimed = false;
+    return dq;
+  }
+
+  function getDailyQuests() {
+    const dq = ensureDailyQuests();
+    if (!dq) return null;
+    const pCoins = Math.max(0, Math.floor((state.totalEarned || 0) - dq.baseline.totalEarned));
+    const pTaps = Math.max(0, Math.floor(((state.stats && state.stats.taps) || 0) - dq.baseline.taps));
+    const pOrders = Math.max(0, Math.floor(((state.stats && state.stats.ordersDone) || 0) - dq.baseline.ordersDone));
+    const items = [
+      { id: "coins", kind: "coins", progress: pCoins, target: dq.targets.coins, rewardCoins: dq.rewards.coins, done: pCoins >= dq.targets.coins, claimed: dq.claimed.coins },
+      { id: "taps", kind: "taps", progress: pTaps, target: dq.targets.taps, rewardCoins: dq.rewards.taps, done: pTaps >= dq.targets.taps, claimed: dq.claimed.taps },
+      { id: "orders", kind: "orders", progress: pOrders, target: dq.targets.orders, rewardCoins: dq.rewards.orders, done: pOrders >= dq.targets.orders, claimed: dq.claimed.orders }
+    ];
+    const allClaimed = items.every(x => x.claimed);
+    const bonusCoins = Math.max(300, Math.round(dq.rewards.coins * 0.75));
+    const nextDayIsWeekly = dq.weeklyCompletedDays + 1 >= 7;
+    return {
+      dayKey: dq.lastDayKey,
+      items,
+      allDone: items.every(x => x.done),
+      allClaimed,
+      allBonusClaimed: dq.allBonusClaimed || dq.weeklyClaimedDay === dq.lastDayKey,
+      weeklyCompletedDays: dq.weeklyCompletedDays,
+      weeklyTarget: 7,
+      bonusCoins,
+      bonusPaws: nextDayIsWeekly ? 2 : 0
+    };
+  }
+
+  function claimDailyQuest(id) {
+    const q = getDailyQuests();
+    if (!q) return { ok: false, reason: "no_state" };
+    const dq = state.dailyQuests;
+
+    if (id === "bonus") {
+      if (!q.allClaimed) return { ok: false, reason: "not_done" };
+      if (dq.allBonusClaimed || dq.weeklyClaimedDay === dq.lastDayKey) return { ok: false, reason: "already_claimed" };
+      dq.allBonusClaimed = true;
+      dq.weeklyClaimedDay = dq.lastDayKey;
+      dq.weeklyCompletedDays = (dq.weeklyCompletedDays || 0) + 1;
+      if (dq.weeklyCompletedDays >= 7) {
+        dq.weeklyCompletedDays = 0;
+        addGoldenPaws(2);
+        trackEvent("quest_complete", { quest_id: "weekly_bonus", kind: "weekly" });
+        playSfx("milestone");
+        saveGame(true);
+        return { ok: true, id: "bonus", paws: 2, weeklyCompletedDays: 0 };
+      }
+      addCoins(q.bonusCoins);
+      trackEvent("quest_complete", { quest_id: "daily_bonus", kind: "daily_bonus" });
+      playSfx("milestone");
+      saveGame(true);
+      return { ok: true, id: "bonus", coins: q.bonusCoins, weeklyCompletedDays: dq.weeklyCompletedDays };
+    }
+
+    const item = q.items.find(x => x.id === id);
+    if (!item) return { ok: false, reason: "unknown" };
+    if (item.claimed) return { ok: false, reason: "already_claimed" };
+    if (!item.done) return { ok: false, reason: "not_done" };
+    dq.claimed[id] = true;
+    addCoins(item.rewardCoins);
+    trackEvent("quest_complete", { quest_id: id, kind: item.kind });
+    triggerShopHighlight("quest", false);
+    playSfx("milestone");
+    saveGame(true);
+    return { ok: true, id, coins: item.rewardCoins };
+  }
+
+  function canClaimCalendar() {
+    return state.lastLoginDate !== getTodayKey();
+  }
+
+  function claimCalendar(doubleBonus = false) {
+    if (!canClaimCalendar()) return false;
+    const dayIdx = state.loginStreak % 7;
+    const r = data.LOGIN_REWARDS[dayIdx];
+    const m = doubleBonus ? 2 : 1;
+    if (r.coins) addCoins(r.coins * m);
+    if (r.paws) { state.goldenPaws += r.paws * m; state.totalGoldenPaws += r.paws * m; maybeSubmitScore(); }
+    if (r.boost) state.activeBoosts.incomeUntil = Math.max(Date.now(), state.activeBoosts.incomeUntil) + r.boost * m * 1000;
+    state.loginStreak = (state.loginStreak % 7) + 1;
+    state.lastLoginDate = getTodayKey();
+    playSfx("milestone");
+    saveGame(true);
+    return true;
+  }
+
+  function fmt(n) {
+    if (!Number.isFinite(n)) return "0";
+    if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
+    return Math.floor(n).toString();
+  }
+
+  function on(fn) { listeners.push(fn); }
+  function notify(type, payload) {
+    for (const fn of listeners) fn(type, payload);
+  }
+  function trackEvent(name, props) {
+    try { notify("track", { name, props: props || {} }); } catch (_) {}
+  }
+
+  function boot() {
+    state = loadLocal();
+    ensureOrders();
+    if (sdk && typeof sdk.getStartParam === "function") {
+      const refRes = processReferral(sdk.getStartParam(), typeof sdk.getReferralId === "function" ? sdk.getReferralId() : "");
+      if (refRes && refRes.ok) {
+        setTimeout(() => notify("toast", i18n.t("ref_bonus_toast")), 450);
+      }
+    }
+
+    // Offline income calculation (includes T2-T4 net economy; blocks clock-rollback farming)
+    offlineAwarded = false;
+    applyOfflineEarnings(Date.now());
+
+    lastTickTime = Date.now();
+
+    function step() {
+      const t = Date.now();
+      let dt = (t - lastTickTime) / 1000;
+      if (dt < 0) dt = 0;
+      if (dt > 10) dt = 0.5;
+      lastTickTime = t;
+      tickSimulation(dt);
+      notify("tick");
+    }
+
+    function rafLoop() {
+      step();
+      requestAnimationFrame(rafLoop);
+    }
+    requestAnimationFrame(rafLoop);
+    setInterval(() => { if (Date.now() - lastTickTime >= 220) step(); }, 250);
+    setInterval(() => saveGame(false), 5000);
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        setPaused(true, "hidden");
+        saveGame(true);
+      } else {
+        lastTickTime = Date.now();
+        setPaused(false, "hidden");
+      }
+    });
+    window.addEventListener("pagehide", () => saveGame(true));
+  }
+
+  return {
+    get state() { return state; },
+    get activeEvent() { return activeEvent; },
+    boot,
+    on,
+    fmt,
+    setCloudLock,
+    saveGame,
+    applyRemoteSave,
+    addGoldenPaws,
+    processReferral,
+    grantPurchase,
+    applyGrants,
+    syncGrants,
+    setPaused,
+    playSfx,
+    getRotatingEvent,
+    getMilestoneInfo,
+    getZoneUnitPrice,
+    getZoneCycleTime,
+    calcUpgradeCost,
+    ensureOrders,
+    hasReq,
+    getReserveFor,
+    getEconomyStats,
+    tapZone,
+    unlockZone,
+    buyUpgrade,
+    sellItem,
+    completeOrder,
+    buyTech,
+    getPendingPaws,
+    doPrestige,
+    buyTalent,
+    claimMapEvent,
+    canShowInterstitial,
+    getDailyQuests,
+    claimDailyQuest,
+    migrateState,
+    exportSaveCode,
+    parseSaveCode,
+    importSaveCode,
+    consumeCorruptRecovered,
+    triggerShopHighlight,
+    markShopHighlightSeen,
+    canClaimCalendar,
+    claimCalendar,
+    getTodayKey,
+    wipeSave: () => {
+      localStorage.removeItem(SAVE_KEY);
+      state = defaultState();
+      ensureOrders();
+      saveGame(true);
+      notify("rebuild");
+    }
+  };
+});
