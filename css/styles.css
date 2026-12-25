@@ -1674,3 +1674,289 @@ body::before {
   font-weight: 900;
   white-space: nowrap;
 }
+
+/* === Seasonal Events & Winter Bakery 2D Map === */
+.seasonal-event-chip {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 2px solid #fbbf24;
+  background: linear-gradient(135deg, #14532d, #166534);
+  color: #fef9c3;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.seasonal-event-chip-yard {
+  background: linear-gradient(135deg, #1e3a8a, #1d4ed8);
+  border-color: #fde68a;
+  color: #f8fafc;
+}
+.seasonal-event-chip:focus-visible,
+.wb-node:focus-visible,
+.wb-hub-node:focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: 2px;
+}
+.seasonal-event-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fde047;
+  border: 1px solid #3d2412;
+}
+.seasonal-event-hero {
+  background: linear-gradient(135deg, #14532d, #166534);
+  color: #fef9c3;
+  border: 2px solid #fbbf24;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.seasonal-event-hero .badge {
+  background: #fbbf24;
+  color: #1c1917;
+  border-color: #3d2412;
+}
+.seasonal-event-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.seasonal-reward-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #3d2412;
+  border: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 800;
+}
+.wb-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.wb-sf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 2px solid #38bdf8;
+  font-size: 12px;
+  font-weight: 900;
+}
+.wb-map-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 360 / 440;
+  max-width: 390px;
+  margin: 0 auto;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  overflow: hidden;
+  /* Easy image hook: place assets/newyear_map_bg.jpg to replace the winter CSS fallback */
+  background-image:
+    radial-gradient(ellipse 90% 24% at 20% 98%, rgba(255,255,255,0.92) 0%, rgba(226,232,240,0.9) 65%, transparent 66%),
+    radial-gradient(ellipse 95% 26% at 85% 98%, rgba(255,255,255,0.92) 0%, rgba(219,234,254,0.88) 65%, transparent 66%),
+    url("../assets/newyear_map_bg.jpg"),
+    linear-gradient(180deg, #0f172a 0%, #1e3a8a 42%, #2563eb 78%, #bfdbfe 100%);
+  background-size: cover;
+  background-position: center;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22);
+}
+.wb-garland {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 14px;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  pointer-events: none;
+  z-index: 2;
+}
+.wb-garland i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 6px currentColor;
+}
+.wb-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+.wb-path-base {
+  fill: none;
+  stroke: rgba(248, 250, 252, 0.35);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.wb-path-active {
+  fill: none;
+  stroke: #fde047;
+  stroke-width: 2.5;
+  stroke-dasharray: 5 6;
+  stroke-linecap: round;
+}
+.wb-path-idle {
+  fill: none;
+  stroke: rgba(148, 163, 184, 0.45);
+  stroke-width: 2;
+  stroke-dasharray: 3 5;
+}
+.wb-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  min-width: 58px;
+  max-width: 96px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  border: 2px solid #fbbf24;
+  background: rgba(255, 251, 235, 0.96);
+  color: #1c1917;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.55);
+}
+.wb-node-finale {
+  min-width: 90px;
+  border-color: #f59e0b;
+  background: linear-gradient(180deg, #fef3c7, #fde68a);
+}
+.wb-node-locked {
+  background: rgba(226, 232, 240, 0.88);
+  border-color: #64748b;
+  color: #334155;
+  box-shadow: 0 2px 0 rgba(51, 65, 85, 0.45);
+}
+.wb-node-selected {
+  outline: 3px solid #38bdf8;
+  outline-offset: 2px;
+}
+.wb-node-ico {
+  font-size: 16px;
+  line-height: 1.1;
+  display: block;
+}
+.wb-node-sub {
+  display: block;
+  font-size: 9px;
+  font-weight: 900;
+  color: #0f172a;
+}
+.wb-node-locked .wb-node-sub {
+  color: #334155;
+}
+.wb-hub-node {
+  position: absolute;
+  left: 50%;
+  top: 68%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 2.5px solid #fde047;
+  background: linear-gradient(135deg, #14532d, #15803d);
+  color: #fefce8;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #052e16;
+  white-space: nowrap;
+}
+.wb-panel {
+  margin-top: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: #fffbeb;
+  color: #1c1917;
+}
+.wb-dist-group {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px dashed rgba(61, 36, 18, 0.25);
+}
+.wb-dist-row {
+  display: grid;
+  grid-template-columns: 74px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+  font-size: 11px;
+}
+.wb-dist-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.wb-dist-controls input[type="range"] {
+  width: 100%;
+  min-width: 60px;
+  accent-color: #15803d;
+}
+.wb-step-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #fef3c7;
+  color: #1c1917;
+  font-weight: 900;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+.wb-branch-card {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 2px solid #166534;
+  background: #f0fdf4;
+  color: #14532d;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wb-branch-card-locked {
+  border-color: var(--border);
+  background: #f1f5f9;
+  color: #334155;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-sled {
+    display: none;
+  }
+  .wb-path-active {
+    stroke-dasharray: none;
+  }
+}

@@ -6,6 +6,7 @@
     "js/data.js",
     "js/sdk.js",
     "js/svg-assets.js",
+    "js/events-config.js",
     "js/core.js",
     "js/analytics.js",
     "js/ui.js"

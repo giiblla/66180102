@@ -67,10 +67,10 @@ window.GameModules.register("data", () => {
   DECOR[5].emoji = "🐈";
 
   const LAB_OPTIONS = [
-    { id: "l30",  sec: 1800,  nameRu: "30 мин • +10% доход",  nameEn: "30m • +10% income",     nameTr: "30dk • +%10 gelir", reward: 0.10, type: "income" },
-    { id: "l120", sec: 7200,  nameRu: "2 ч • +15% скорость",  nameEn: "2h • +15% speed",       nameTr: "2sa • +%15 hız",   reward: 0.15, type: "speed" },
-    { id: "l360", sec: 21600, nameRu: "6 ч • +30% доход",     nameEn: "6h • +30% income",      nameTr: "6sa • +%30 gelir",  reward: 0.30, type: "income" },
-    { id: "l720", sec: 43200, nameRu: "12 ч • +2 Золот. лапки", nameEn: "12h • +2 Golden Paws",  nameTr: "12sa • +2 Altın Pati", reward: 2, type: "paws" }
+    { id: "l30",  sec: 1800,  cost: 500,   nameRu: "30 мин • +10% доход",  nameEn: "30m • +10% income",     nameTr: "30dk • +%10 gelir", reward: 0.10, type: "income" },
+    { id: "l120", sec: 7200,  cost: 1500,  nameRu: "2 ч • +15% скорость",  nameEn: "2h • +15% speed",       nameTr: "2sa • +%15 hız",   reward: 0.15, type: "speed" },
+    { id: "l360", sec: 21600, cost: 5000,  nameRu: "6 ч • +30% доход",     nameEn: "6h • +30% income",      nameTr: "6sa • +%30 gelir",  reward: 0.30, type: "income" },
+    { id: "l720", sec: 43200, cost: 15000, nameRu: "12 ч • +2 Золот. лапки", nameEn: "12h • +2 Golden Paws",  nameTr: "12sa • +2 Altın Pati", reward: 2, type: "paws" }
   ];
 
   const ACH_FAMILIES = [

@@ -447,3 +447,36 @@ test("H2/H5: shopHighlight triggers on first prestige and progress, clears once 
   assert.equal(s.shopHighlight, true);
   assert.equal(s.shopHighlightReason, "post_prestige");
 });
+
+test("helper recruit cost increases strictly with each hire (1st < 2nd < 3rd)", () => {
+  const { core } = createCore();
+  core.state.ownedHelpers = {};
+  const c1 = core.getHelperRecruitCost();
+  core.state.ownedHelpers["h_barista"] = 1;
+  const c2 = core.getHelperRecruitCost();
+  core.state.ownedHelpers["h_barista"] = 2;
+  const c3 = core.getHelperRecruitCost();
+  assert.equal(c1, 1500);
+  assert.ok(c2 > c1, `Expected c2 (${c2}) > c1 (${c1})`);
+  assert.ok(c3 > c2, `Expected c3 (${c3}) > c2 (${c2})`);
+});
+
+test("lab research costs are positive and scale gently with prestige", () => {
+  const { core, data } = createCore();
+  const opt = data.LAB_OPTIONS[0];
+  core.state.prestigeCount = 0;
+  const base = core.getLabCost(opt);
+  assert.equal(base, 500);
+  core.state.prestigeCount = 2;
+  assert.ok(core.getLabCost(opt) > base);
+});
+
+test("processReferral increments referralEarnedPaws and migrateState preserves counters", () => {
+  const { core } = createCore();
+  const res = core.processReferral("ref_12345", "99999");
+  assert.equal(res.ok, true);
+  assert.equal(core.state.referralEarnedPaws, 3);
+  const mig = core.migrateState({ version: 8, referralCount: 4, referralEarnedPaws: 12 });
+  assert.equal(mig.referralCount, 4);
+  assert.equal(mig.referralEarnedPaws, 12);
+});

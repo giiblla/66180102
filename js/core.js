@@ -81,6 +81,8 @@ window.GameModules.register("core", (GM) => {
       referrerId: "",
       referralBonusClaimed: false,
       referralInviterRewarded: false,
+      referralCount: 0,
+      referralEarnedPaws: 0,
       adStats: { day: "", rewardedCount: 0, lastRewardedAt: 0 },
       dailyQuests: {
         lastDayKey: "",
@@ -92,6 +94,8 @@ window.GameModules.register("core", (GM) => {
         weeklyCompletedDays: 0,
         weeklyClaimedDay: ""
       },
+      unlockedBranches: {},
+      eventProgress: {},
       onboardStep: 1,
       stats: { taps: 0, totalCrafted: 0, ordersDone: 0 },
       mapEventCooldown: 55
@@ -181,6 +185,84 @@ window.GameModules.register("core", (GM) => {
     if (typeof raw.referrerId === "string" && /^[A-Za-z0-9_-]{1,32}$/.test(raw.referrerId)) s.referrerId = raw.referrerId;
     s.referralBonusClaimed = Boolean(raw.referralBonusClaimed);
     s.referralInviterRewarded = Boolean(raw.referralInviterRewarded);
+    s.referralCount = Number.isFinite(raw.referralCount) && raw.referralCount >= 0 ? Math.floor(raw.referralCount) : 0;
+    s.referralEarnedPaws = Number.isFinite(raw.referralEarnedPaws) && raw.referralEarnedPaws >= 0 ? Math.floor(raw.referralEarnedPaws) : 0;
+    if (raw.unlockedBranches && typeof raw.unlockedBranches === "object" && !Array.isArray(raw.unlockedBranches)) {
+      for (const [bid, val] of Object.entries(raw.unlockedBranches).slice(0, 32)) {
+        if (/^[a-z0-9_-]{1,48}$/i.test(bid) && val === true) s.unlockedBranches[bid] = true;
+      }
+    }
+    if (raw.eventProgress && typeof raw.eventProgress === "object" && !Array.isArray(raw.eventProgress)) {
+      const n = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+      const nf = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
+      for (const [eid, ep] of Object.entries(raw.eventProgress).slice(0, 20)) {
+        if (!/^[a-z0-9_-]{1,48}$/i.test(eid) || !ep || typeof ep !== "object") continue;
+        const claimed = {};
+        if (ep.claimed && typeof ep.claimed === "object") {
+          for (const [gid, val] of Object.entries(ep.claimed)) {
+            if (/^[a-z0-9_-]{1,32}$/i.test(gid)) claimed[gid] = Boolean(val);
+          }
+        }
+        const migratedEp = {
+          startDayKey: typeof ep.startDayKey === "string" ? ep.startDayKey.slice(0, 10) : "",
+          lastDayKey: typeof ep.lastDayKey === "string" ? ep.lastDayKey.slice(0, 10) : "",
+          baseline: {
+            totalEarned: ep.baseline ? n(ep.baseline.totalEarned) : 0,
+            taps: ep.baseline ? n(ep.baseline.taps) : 0,
+            ordersDone: ep.baseline ? n(ep.baseline.ordersDone) : 0
+          },
+          claimed,
+          allBonusClaimed: Boolean(ep.allBonusClaimed)
+        };
+        if (ep.bakery && typeof ep.bakery === "object" && !Array.isArray(ep.bakery)) {
+          const rb = ep.bakery;
+          const hub = {};
+          if (rb.hub && typeof rb.hub === "object") {
+            for (const [rk, rv] of Object.entries(rb.hub).slice(0, 12)) {
+              if (/^[a-z0-9_-]{1,24}$/i.test(rk)) hub[rk] = nf(rv);
+            }
+          }
+          const distWeights = {};
+          if (rb.distWeights && typeof rb.distWeights === "object") {
+            for (const [rk, targets] of Object.entries(rb.distWeights).slice(0, 12)) {
+              if (!/^[a-z0-9_-]{1,24}$/i.test(rk) || !targets || typeof targets !== "object") continue;
+              distWeights[rk] = {};
+              for (const [tk, tv] of Object.entries(targets).slice(0, 12)) {
+                if (/^[a-z0-9_-]{1,24}$/i.test(tk)) distWeights[rk][tk] = Math.min(100, n(tv));
+              }
+            }
+          }
+          const nodes = {};
+          if (rb.nodes && typeof rb.nodes === "object") {
+            for (const [nid, nd] of Object.entries(rb.nodes).slice(0, 32)) {
+              if (!/^[a-z0-9_-]{1,32}$/i.test(nid) || !nd || typeof nd !== "object") continue;
+              const inputBuf = {};
+              if (nd.inputBuf && typeof nd.inputBuf === "object") {
+                for (const [ik, iv] of Object.entries(nd.inputBuf).slice(0, 12)) {
+                  if (/^[a-z0-9_-]{1,32}$/i.test(ik)) inputBuf[ik] = nf(iv);
+                }
+              }
+              nodes[nid] = {
+                unlocked: Boolean(nd.unlocked),
+                level: Math.max(nd.unlocked ? 1 : 0, Math.min(100, n(nd.level))),
+                progress: Number.isFinite(nd.progress) ? Math.min(0.999, Math.max(0, nd.progress)) : 0,
+                outBuf: nf(nd.outBuf),
+                totalCrafted: n(nd.totalCrafted),
+                inputBuf
+              };
+            }
+          }
+          migratedEp.bakery = {
+            snowflakes: n(rb.snowflakes),
+            hub,
+            distWeights,
+            nodes,
+            completedFinale: Boolean(rb.completedFinale)
+          };
+        }
+        s.eventProgress[eid] = migratedEp;
+      }
+    }
     if (raw.adStats && typeof raw.adStats === "object") {
       s.adStats = {
         day: typeof raw.adStats.day === "string" ? raw.adStats.day.slice(0, 10) : "",
@@ -526,6 +608,56 @@ window.GameModules.register("core", (GM) => {
     return { id: "tea", region: "island", mult: 1.5 };
   }
 
+  function getSeasonalEventsList() {
+    if (typeof window !== "undefined" && Array.isArray(window.GAME_EVENTS)) return window.GAME_EVENTS;
+    if (typeof globalThis !== "undefined" && Array.isArray(globalThis.GAME_EVENTS)) return globalThis.GAME_EVENTS;
+    return [];
+  }
+
+  function getPreviewEventId() {
+    try {
+      if (typeof window === "undefined" || !window.location || !window.location.search) return "";
+      const id = new URLSearchParams(window.location.search).get("event") || "";
+      return /^[a-z0-9_-]{1,48}$/i.test(id) ? id : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function getActiveSeasonalEvent(dayKey = getTodayKey()) {
+    const list = getSeasonalEventsList();
+    if (!list.length) return null;
+    const previewId = getPreviewEventId();
+    if (previewId) {
+      const match = list.find(ev => ev && ev.id === previewId);
+      if (match) return { ...match, isPreview: true };
+    }
+    for (const ev of list) {
+      if (!ev || ev.enabled === false || !ev.id) continue;
+      if (typeof ev.startDate === "string" && typeof ev.endDate === "string") {
+        if (dayKey >= ev.startDate && dayKey <= ev.endDate) {
+          return { ...ev, isPreview: false };
+        }
+      }
+    }
+    return null;
+  }
+
+  function getSeasonalEventBonus(dayKey = getTodayKey()) {
+    const ev = getActiveSeasonalEvent(dayKey);
+    if (!ev || !ev.bonus) return { incomeMult: 1, speedMult: 1 };
+    const inc = Number(ev.bonus.incomeMult);
+    const spd = Number(ev.bonus.speedMult);
+    return {
+      incomeMult: Number.isFinite(inc) && inc > 0 ? Math.min(5, Math.max(1, inc)) : 1,
+      speedMult: Number.isFinite(spd) && spd > 0 ? Math.min(5, Math.max(1, spd)) : 1
+    };
+  }
+
+  function isBranchUnlocked(branchId) {
+    return Boolean(state && state.unlockedBranches && state.unlockedBranches[branchId] === true);
+  }
+
   function getMilestoneInfo(level) {
     let stars = 0;
     let next = null;
@@ -573,8 +705,9 @@ window.GameModules.register("core", (GM) => {
     const boostMult = Date.now() < state.activeBoosts.incomeUntil ? 2 : 1;
     const decorMult = 1 + getDecorBonus();
     const labMult = 1 + (state.labIncomeBonus || 0);
+    const seasonalMult = getSeasonalEventBonus().incomeMult;
 
-    return Math.round(z.basePrice * (1 + (lvl - 1) * 0.28) * ms.mult * techGlobal * techTier * pawMult * boostMult * decorMult * labMult * helper.income * evMult);
+    return Math.round(z.basePrice * (1 + (lvl - 1) * 0.28) * ms.mult * techGlobal * techTier * pawMult * boostMult * decorMult * labMult * helper.income * evMult * seasonalMult);
   }
 
   function getZoneCycleTime(z) {
@@ -585,7 +718,28 @@ window.GameModules.register("core", (GM) => {
     const boostSpd = Date.now() < state.activeBoosts.speedUntil ? 2 : 1;
     const msSpeed = 1 + getMilestoneInfo(zs.level).stars * 0.10;
     const labSpd = 1 + (state.labSpeedBonus || 0);
-    return Math.max(0.45, z.baseTime / (speedTech * speedPaw * boostSpd * msSpeed * labSpd * helper.speed));
+    const seasonalSpd = getSeasonalEventBonus().speedMult;
+    return Math.max(0.45, z.baseTime / (speedTech * speedPaw * boostSpd * msSpeed * labSpd * helper.speed * seasonalSpd));
+  }
+
+  function getLabCost(opt) {
+    const base = opt && Number.isFinite(opt.cost) && opt.cost > 0 ? opt.cost : 500;
+    const scale = 1 + Math.min(20, (state && state.prestigeCount ? state.prestigeCount : 0)) * 0.25;
+    return Math.round(base * scale);
+  }
+
+  function getHelperRecruitCount() {
+    if (!state || !state.ownedHelpers || typeof state.ownedHelpers !== "object") return 0;
+    let total = 0;
+    for (const v of Object.values(state.ownedHelpers)) {
+      if (Number.isFinite(v) && v > 0) total += Math.floor(v);
+    }
+    return total;
+  }
+
+  function getHelperRecruitCost() {
+    const count = getHelperRecruitCount();
+    return Math.round(1500 * Math.pow(1.45, count));
   }
 
   function calcUpgradeCost(z, count) {
@@ -698,6 +852,7 @@ window.GameModules.register("core", (GM) => {
 
     state.referrerId = refId;
     state.referralBonusClaimed = true;
+    state.referralEarnedPaws = (Number.isFinite(state.referralEarnedPaws) ? Math.floor(state.referralEarnedPaws) : 0) + 3;
     addGoldenPaws(3);
     trackEvent("referral_start", { hasRef: true });
     trackEvent("referral_reward", { paws: 3, role: "invitee" });
@@ -1127,6 +1282,463 @@ window.GameModules.register("core", (GM) => {
     return { ok: true, id, coins: item.rewardCoins };
   }
 
+  function ensureSeasonalEventProgress(ev, dayKey = getTodayKey()) {
+    if (!state || !ev || !ev.id) return null;
+    if (!state.eventProgress || typeof state.eventProgress !== "object") {
+      state.eventProgress = {};
+    }
+    let ep = state.eventProgress[ev.id];
+    if (!ep) {
+      ep = {
+        startDayKey: dayKey,
+        lastDayKey: dayKey,
+        baseline: {
+          totalEarned: Math.floor(state.totalEarned || 0),
+          taps: Math.floor((state.stats && state.stats.taps) || 0),
+          ordersDone: Math.floor((state.stats && state.stats.ordersDone) || 0)
+        },
+        claimed: {},
+        allBonusClaimed: false
+      };
+      state.eventProgress[ev.id] = ep;
+    } else {
+      if (!ep.lastDayKey || dayKey > ep.lastDayKey) ep.lastDayKey = dayKey;
+      if (!ep.baseline) {
+        ep.baseline = {
+          totalEarned: Math.floor(state.totalEarned || 0),
+          taps: Math.floor((state.stats && state.stats.taps) || 0),
+          ordersDone: Math.floor((state.stats && state.stats.ordersDone) || 0)
+        };
+      }
+      if (!ep.claimed || typeof ep.claimed !== "object") ep.claimed = {};
+    }
+    if (ev.winterBakery) ensureBakeryState(ep, ev.winterBakery);
+    return ep;
+  }
+
+  function ensureBakeryState(ep, cfg) {
+    if (!cfg || !Array.isArray(cfg.nodes)) return null;
+    if (!ep.bakery || typeof ep.bakery !== "object") {
+      ep.bakery = {
+        snowflakes: Number.isFinite(cfg.startSnowflakes) ? Math.max(0, Math.floor(cfg.startSnowflakes)) : 30,
+        hub: {},
+        distWeights: {},
+        nodes: {},
+        completedFinale: false
+      };
+    }
+    const b = ep.bakery;
+    if (!Number.isFinite(b.snowflakes) || b.snowflakes < 0) b.snowflakes = 0;
+    if (!b.hub || typeof b.hub !== "object") b.hub = {};
+    for (const r of (cfg.rawResources || [])) {
+      if (!Number.isFinite(b.hub[r]) || b.hub[r] < 0) b.hub[r] = 0;
+    }
+    if (!b.distWeights || typeof b.distWeights !== "object") b.distWeights = {};
+    const routes = cfg.hubRoutes || {};
+    const defW = cfg.defaultWeights || {};
+    for (const [resId, targets] of Object.entries(routes)) {
+      if (!b.distWeights[resId] || typeof b.distWeights[resId] !== "object") b.distWeights[resId] = {};
+      for (const tid of targets) {
+        const cur = b.distWeights[resId][tid];
+        if (!Number.isFinite(cur) || cur < 0) {
+          b.distWeights[resId][tid] = (defW[resId] && Number.isFinite(defW[resId][tid])) ? defW[resId][tid] : 1;
+        }
+      }
+    }
+    if (!b.nodes || typeof b.nodes !== "object") b.nodes = {};
+    for (const nDef of cfg.nodes) {
+      if (!b.nodes[nDef.id] || typeof b.nodes[nDef.id] !== "object") {
+        b.nodes[nDef.id] = {
+          unlocked: Boolean(nDef.unlockedByDefault),
+          level: nDef.unlockedByDefault ? 1 : 0,
+          progress: 0,
+          outBuf: 0,
+          totalCrafted: 0,
+          inputBuf: {}
+        };
+      } else {
+        const ns = b.nodes[nDef.id];
+        if (nDef.unlockedByDefault) ns.unlocked = true;
+        if (!Number.isFinite(ns.level) || ns.level < 0) ns.level = ns.unlocked ? 1 : 0;
+        if (ns.unlocked && ns.level < 1) ns.level = 1;
+        if (!Number.isFinite(ns.progress) || ns.progress < 0) ns.progress = 0;
+        if (!Number.isFinite(ns.outBuf) || ns.outBuf < 0) ns.outBuf = 0;
+        if (!Number.isFinite(ns.totalCrafted) || ns.totalCrafted < 0) ns.totalCrafted = 0;
+        if (!ns.inputBuf || typeof ns.inputBuf !== "object") ns.inputBuf = {};
+      }
+      for (const reqId of Object.keys(nDef.recipe || {})) {
+        if (!Number.isFinite(b.nodes[nDef.id].inputBuf[reqId]) || b.nodes[nDef.id].inputBuf[reqId] < 0) {
+          b.nodes[nDef.id].inputBuf[reqId] = 0;
+        }
+      }
+    }
+    return b;
+  }
+
+  function getNormalizedDistShares(bakery, cfg, resId) {
+    const targets = (cfg.hubRoutes && cfg.hubRoutes[resId]) || [];
+    const wObj = (bakery.distWeights && bakery.distWeights[resId]) || {};
+    let sum = 0;
+    const raw = {};
+    for (const tid of targets) {
+      const w = Number.isFinite(wObj[tid]) && wObj[tid] > 0 ? wObj[tid] : 0;
+      raw[tid] = w;
+      sum += w;
+    }
+    const shares = {};
+    const pcts = {};
+    if (sum <= 0) {
+      for (const tid of targets) { shares[tid] = 0; pcts[tid] = 0; }
+      return { shares, pcts, sum: 0 };
+    }
+    let pctSum = 0;
+    let maxTid = targets[0];
+    let maxW = -1;
+    for (const tid of targets) {
+      shares[tid] = raw[tid] / sum;
+      const p = Math.round(shares[tid] * 100);
+      pcts[tid] = p;
+      pctSum += p;
+      if (raw[tid] > maxW) { maxW = raw[tid]; maxTid = tid; }
+    }
+    if (pctSum !== 100 && maxTid) {
+      pcts[maxTid] = Math.max(0, pcts[maxTid] + (100 - pctSum));
+    }
+    return { shares, pcts, sum };
+  }
+
+  function distributeHubResources(bakery, cfg) {
+    const nodeMap = {};
+    for (const n of cfg.nodes) nodeMap[n.id] = n;
+    const routes = cfg.hubRoutes || {};
+
+    for (const [resId, targets] of Object.entries(routes)) {
+      let pool = bakery.hub[resId] || 0;
+      if (pool <= 1e-9) continue;
+
+      const { shares, sum } = getNormalizedDistShares(bakery, cfg, resId);
+      if (sum <= 0) continue;
+
+      // Only unlocked targets that need resId and have remaining buffer room receive shares.
+      // Any unallocated remainder stays safely on the hub (zero loss, zero duplication).
+      let spent = 0;
+      for (const tid of targets) {
+        const share = shares[tid] || 0;
+        if (share <= 0) continue;
+        const nDef = nodeMap[tid];
+        const ns = bakery.nodes[tid];
+        if (!nDef || !ns || !ns.unlocked) continue;
+        const cap = nDef.bufCap || 25;
+        const cur = ns.inputBuf[resId] || 0;
+        const room = Math.max(0, cap - cur);
+        if (room <= 1e-9) continue;
+        const want = pool * share;
+        const give = Math.min(want, room);
+        ns.inputBuf[resId] = cur + give;
+        spent += give;
+      }
+      bakery.hub[resId] = Math.max(0, pool - spent);
+    }
+  }
+
+  function tickSeasonalBakery(dtSec, dayKey = getTodayKey()) {
+    const ev = getActiveSeasonalEvent(dayKey);
+    if (!ev || !ev.winterBakery || !state) return null;
+    const dt = Number.isFinite(dtSec) && dtSec > 0 ? Math.min(dtSec, 10) : 0;
+    if (dt <= 0) return null;
+
+    const ep = ensureSeasonalEventProgress(ev, dayKey);
+    const cfg = ev.winterBakery;
+    const b = ep.bakery;
+    const nodeMap = {};
+    for (const n of cfg.nodes) nodeMap[n.id] = n;
+    const rawSet = new Set(cfg.rawResources || []);
+
+    // 1. Floor 1 raw production -> central hub
+    for (const nDef of cfg.nodes) {
+      if (nDef.floor !== 1) continue;
+      const ns = b.nodes[nDef.id];
+      if (!ns || !ns.unlocked) continue;
+      const lvlMult = 1 + (ns.level - 1) * 0.35;
+      const cycles = (dt / Math.max(0.5, nDef.cycleSec)) * lvlMult;
+      const prod = ns.progress + cycles;
+      const whole = Math.floor(prod);
+      ns.progress = prod - whole;
+      if (whole > 0) {
+        const gained = whole * (nDef.baseRate || 1);
+        b.hub[nDef.id] = (b.hub[nDef.id] || 0) + gained;
+        ns.totalCrafted = (ns.totalCrafted || 0) + whole;
+        b.snowflakes += whole * (nDef.snowflakeReward || 1);
+      }
+    }
+
+    // 2. Proportional hub distribution to consumer input buffers
+    distributeHubResources(b, cfg);
+
+    // 3. Floor 2..4 crafted nodes (pull non-raw ingredients from upstream outBuf into inputBuf)
+    for (const floor of [2, 3, 4]) {
+      for (const nDef of cfg.nodes) {
+        if (nDef.floor !== floor) continue;
+        const ns = b.nodes[nDef.id];
+        if (!ns || !ns.unlocked) continue;
+        const recipe = nDef.recipe || {};
+        const reqEntries = Object.entries(recipe);
+        const cap = nDef.bufCap || 20;
+
+        // Move upstream crafted items into this node's inputBuf up to bufCap
+        for (const [reqId] of reqEntries) {
+          if (rawSet.has(reqId)) continue;
+          const up = b.nodes[reqId];
+          if (!up || up.outBuf <= 0) continue;
+          const cur = ns.inputBuf[reqId] || 0;
+          const room = Math.max(0, cap - cur);
+          if (room <= 0) continue;
+          const take = Math.min(up.outBuf, room);
+          up.outBuf -= take;
+          ns.inputBuf[reqId] = cur + take;
+        }
+
+        // Check if ingredients are available to run a craft cycle
+        const hasInputs = reqEntries.every(([reqId, qty]) => (ns.inputBuf[reqId] || 0) >= qty);
+        if (!hasInputs) continue;
+
+        const lvlMult = 1 + (ns.level - 1) * 0.3;
+        ns.progress += (dt / Math.max(0.5, nDef.cycleSec)) * lvlMult;
+        while (ns.progress >= 1) {
+          const canCraft = reqEntries.every(([reqId, qty]) => (ns.inputBuf[reqId] || 0) >= qty);
+          if (!canCraft) { ns.progress = 0.999; break; }
+          ns.progress -= 1;
+          for (const [reqId, qty] of reqEntries) {
+            ns.inputBuf[reqId] = Math.max(0, (ns.inputBuf[reqId] || 0) - qty);
+          }
+          ns.outBuf = (ns.outBuf || 0) + 1;
+          ns.totalCrafted = (ns.totalCrafted || 0) + 1;
+          b.snowflakes += (nDef.snowflakeReward || 1);
+
+          if (nDef.isFinale && !b.completedFinale) {
+            b.completedFinale = true;
+            if (ev.permanentUnlock && ev.permanentUnlock.id) {
+              if (!state.unlockedBranches || typeof state.unlockedBranches !== "object") {
+                state.unlockedBranches = {};
+              }
+              state.unlockedBranches[ev.permanentUnlock.id] = true;
+              trackEvent("seasonal_finale_complete", { event_id: ev.id, branch: ev.permanentUnlock.id, preview: Boolean(ev.isPreview) });
+            }
+            playSfx("milestone");
+            saveGame(true);
+            notify("rebuild");
+          }
+        }
+      }
+    }
+    return b;
+  }
+
+  function getSeasonalBakeryState(dayKey = getTodayKey()) {
+    const ev = getActiveSeasonalEvent(dayKey);
+    if (!ev || !ev.winterBakery || !state) return null;
+    const ep = ensureSeasonalEventProgress(ev, dayKey);
+    const cfg = ev.winterBakery;
+    const b = ep.bakery;
+    const routes = cfg.hubRoutes || {};
+    const sharesByRes = {};
+    const flowPerMin = {};
+    const rawRatePerMin = {};
+    for (const rId of (cfg.rawResources || [])) {
+      const rDef = cfg.nodes.find(x => x.id === rId);
+      const rNs = b.nodes[rId];
+      const lvlMult = rNs && rNs.unlocked ? (1 + (rNs.level - 1) * 0.35) : 0;
+      const rateMin = rDef ? (60 / Math.max(0.5, rDef.cycleSec)) * (rDef.baseRate || 1) * lvlMult : 0;
+      rawRatePerMin[rId] = rateMin;
+      const norm = getNormalizedDistShares(b, cfg, rId);
+      sharesByRes[rId] = norm;
+      flowPerMin[rId] = {};
+      for (const tid of (routes[rId] || [])) {
+        flowPerMin[rId][tid] = Math.round(rateMin * (norm.shares[tid] || 0) * 10) / 10;
+      }
+    }
+    return {
+      event: ev,
+      config: cfg,
+      bakery: b,
+      sharesByRes,
+      flowPerMin,
+      rawRatePerMin,
+      permanentUnlocked: Boolean(ev.permanentUnlock && isBranchUnlocked(ev.permanentUnlock.id))
+    };
+  }
+
+  function setSeasonalDistWeight(eventId, resId, targetId, value, dayKey = getTodayKey()) {
+    const ev = getActiveSeasonalEvent(dayKey);
+    if (!ev || ev.id !== eventId || !ev.winterBakery) return { ok: false, reason: "event_inactive" };
+    const targets = (ev.winterBakery.hubRoutes && ev.winterBakery.hubRoutes[resId]) || [];
+    if (!targets.includes(targetId)) return { ok: false, reason: "invalid_route" };
+    const ep = ensureSeasonalEventProgress(ev, dayKey);
+    const clamped = Math.max(0, Math.min(100, Math.round(Number.isFinite(Number(value)) ? Number(value) : 0)));
+    ep.bakery.distWeights[resId][targetId] = clamped;
+    saveGame(false);
+    return { ok: true, value: clamped, norm: getNormalizedDistShares(ep.bakery, ev.winterBakery, resId) };
+  }
+
+  function applySeasonalDistPreset(eventId, preset, dayKey = getTodayKey()) {
+    const ev = getActiveSeasonalEvent(dayKey);
+    if (!ev || ev.id !== eventId || !ev.winterBakery) return { ok: false, reason: "event_inactive" };
+    const ep = ensureSeasonalEventProgress(ev, dayKey);
+    const cfg = ev.winterBakery;
+    const src = preset === "top" ? (cfg.topPresetWeights || cfg.defaultWeights) : cfg.defaultWeights;
+    for (const [resId, targets] of Object.entries(cfg.hubRoutes || {})) {
+      ep.bakery.distWeights[resId] = {};
+      for (const tid of targets) {
+        ep.bakery.distWeights[resId][tid] = (src && src[resId] && Number.isFinite(src[resId][tid])) ? src[resId][tid] : 33;
+      }
+    }
+    saveGame(false);
+    return { ok: true, preset };
+  }
+
+  function unlockSeasonalBakeryNode(eventId, nodeId, dayKey = getTodayKey()) {
+    const ev = getActiveSeasonalEvent(dayKey);
+    if (!ev || ev.id !== eventId || !ev.winterBakery) return { ok: false, reason: "event_inactive" };
+    const nDef = ev.winterBakery.nodes.find(x => x.id === nodeId);
+    if (!nDef) return { ok: false, reason: "unknown_node" };
+    const ep = ensureSeasonalEventProgress(ev, dayKey);
+    const ns = ep.bakery.nodes[nodeId];
+    if (ns.unlocked) return { ok: false, reason: "already_unlocked" };
+    const cost = Math.max(0, Math.floor(nDef.unlockCost || 0));
+    if (ep.bakery.snowflakes < cost) return { ok: false, reason: "no_snowflakes" };
+    ep.bakery.snowflakes -= cost;
+    ns.unlocked = true;
+    ns.level = 1;
+    playSfx("unlock");
+    saveGame(true);
+    return { ok: true, nodeId, cost };
+  }
+
+  function upgradeSeasonalBakeryNode(eventId, nodeId, dayKey = getTodayKey()) {
+    const ev = getActiveSeasonalEvent(dayKey);
+    if (!ev || ev.id !== eventId || !ev.winterBakery) return { ok: false, reason: "event_inactive" };
+    const nDef = ev.winterBakery.nodes.find(x => x.id === nodeId);
+    if (!nDef) return { ok: false, reason: "unknown_node" };
+    const ep = ensureSeasonalEventProgress(ev, dayKey);
+    const ns = ep.bakery.nodes[nodeId];
+    if (!ns.unlocked) return { ok: false, reason: "locked" };
+    const cost = Math.max(1, Math.round((nDef.upgradeBaseCost || 15) * Math.pow(1.45, ns.level - 1)));
+    if (ep.bakery.snowflakes < cost) return { ok: false, reason: "no_snowflakes" };
+    ep.bakery.snowflakes -= cost;
+    ns.level += 1;
+    playSfx("upgrade");
+    saveGame(true);
+    return { ok: true, nodeId, level: ns.level, cost };
+  }
+
+  function collectSeasonalBakeryNode(eventId, nodeId, dayKey = getTodayKey()) {
+    const ev = getActiveSeasonalEvent(dayKey);
+    if (!ev || ev.id !== eventId || !ev.winterBakery) return { ok: false, reason: "event_inactive" };
+    const nDef = ev.winterBakery.nodes.find(x => x.id === nodeId);
+    if (!nDef) return { ok: false, reason: "unknown_node" };
+    const ep = ensureSeasonalEventProgress(ev, dayKey);
+    const ns = ep.bakery.nodes[nodeId];
+    if (!ns.unlocked) return { ok: false, reason: "locked" };
+    if (nDef.floor === 1) {
+      ep.bakery.hub[nDef.id] = (ep.bakery.hub[nDef.id] || 0) + 1;
+      ep.bakery.snowflakes += 1;
+      distributeHubResources(ep.bakery, ev.winterBakery);
+      playSfx("tap");
+      return { ok: true, nodeId, snowflakes: 1 };
+    }
+    if (ns.outBuf >= 1) {
+      const bonus = Math.max(1, nDef.snowflakeReward || 1) * Math.floor(ns.outBuf);
+      ep.bakery.snowflakes += bonus;
+      // Keep crafted items for upstream consumption if floor < 4
+      if (nDef.floor === 4) ns.outBuf = 0;
+      playSfx("sell");
+      saveGame(false);
+      return { ok: true, nodeId, snowflakes: bonus };
+    }
+    return { ok: false, reason: "empty" };
+  }
+
+  function getSeasonalEventState(dayKey = getTodayKey()) {
+    const ev = getActiveSeasonalEvent(dayKey);
+    if (!ev || !state) return null;
+    const ep = ensureSeasonalEventProgress(ev, dayKey);
+    const pCoins = Math.max(0, Math.floor((state.totalEarned || 0) - ep.baseline.totalEarned));
+    const pTaps = Math.max(0, Math.floor(((state.stats && state.stats.taps) || 0) - ep.baseline.taps));
+    const pOrders = Math.max(0, Math.floor(((state.stats && state.stats.ordersDone) || 0) - ep.baseline.ordersDone));
+    const progressByKind = { coins: pCoins, taps: pTaps, orders: pOrders };
+    const rewardsList = Array.isArray(ev.rewards) ? ev.rewards : [];
+    const items = rewardsList.map(r => {
+      const target = Math.max(1, Math.floor(r.target || 1));
+      const prog = progressByKind[r.kind] || 0;
+      return {
+        id: r.id,
+        kind: r.kind,
+        target,
+        progress: prog,
+        rewardCoins: Math.max(0, Math.floor(r.rewardCoins || 0)),
+        boostIncomeSec: Math.max(0, Math.floor(r.boostIncomeSec || 0)),
+        label: r.label || {},
+        done: prog >= target,
+        claimed: Boolean(ep.claimed[r.id])
+      };
+    });
+    const allDone = items.length > 0 && items.every(x => x.done);
+    const allClaimed = items.length > 0 && items.every(x => x.claimed);
+    const acb = ev.allCompleteBonus || { paws: 0, boostIncomeSec: 0 };
+    return {
+      event: ev,
+      isPreview: Boolean(ev.isPreview),
+      items,
+      allDone,
+      allClaimed,
+      allBonusClaimed: Boolean(ep.allBonusClaimed),
+      allCompleteBonus: {
+        paws: Math.max(0, Math.floor(acb.paws || 0)),
+        boostIncomeSec: Math.max(0, Math.floor(acb.boostIncomeSec || 0))
+      },
+      permanentUnlocked: Boolean(ev.permanentUnlock && isBranchUnlocked(ev.permanentUnlock.id)),
+      hasUnclaimed: items.some(x => x.done && !x.claimed) || (allClaimed && !ep.allBonusClaimed)
+    };
+  }
+
+  function claimSeasonalEventGoal(eventId, goalId, dayKey = getTodayKey()) {
+    const es = getSeasonalEventState(dayKey);
+    if (!es || es.event.id !== eventId) return { ok: false, reason: "event_inactive" };
+    const ep = state.eventProgress[eventId];
+    if (goalId === "bonus") {
+      if (!es.allClaimed) return { ok: false, reason: "not_done" };
+      if (ep.allBonusClaimed) return { ok: false, reason: "already_claimed" };
+      ep.allBonusClaimed = true;
+      const paws = es.allCompleteBonus.paws || 0;
+      const boostSec = es.allCompleteBonus.boostIncomeSec || 0;
+      if (paws > 0) addGoldenPaws(paws);
+      if (boostSec > 0) {
+        const now = Date.now();
+        state.activeBoosts.incomeUntil = Math.max(state.activeBoosts.incomeUntil || now, now) + boostSec * 1000;
+      }
+      trackEvent("seasonal_event_claim", { event_id: eventId, goal_id: "bonus", preview: es.isPreview });
+      playSfx("milestone");
+      saveGame(true);
+      notify("rebuild");
+      return { ok: true, id: "bonus", paws, boostIncomeSec: boostSec };
+    }
+    const item = es.items.find(x => x.id === goalId);
+    if (!item) return { ok: false, reason: "unknown" };
+    if (item.claimed) return { ok: false, reason: "already_claimed" };
+    if (!item.done) return { ok: false, reason: "not_done" };
+    ep.claimed[goalId] = true;
+    if (item.rewardCoins > 0) addCoins(item.rewardCoins);
+    if (item.boostIncomeSec > 0) {
+      const now = Date.now();
+      state.activeBoosts.incomeUntil = Math.max(state.activeBoosts.incomeUntil || now, now) + item.boostIncomeSec * 1000;
+    }
+    trackEvent("seasonal_event_claim", { event_id: eventId, goal_id: goalId, preview: es.isPreview });
+    playSfx("milestone");
+    saveGame(true);
+    notify("rebuild");
+    return { ok: true, id: goalId, coins: item.rewardCoins, boostIncomeSec: item.boostIncomeSec };
+  }
+
   function canClaimCalendar() {
     return state.lastLoginDate !== getTodayKey();
   }
@@ -1185,6 +1797,7 @@ window.GameModules.register("core", (GM) => {
       if (dt > 10) dt = 0.5;
       lastTickTime = t;
       tickSimulation(dt);
+      tickSeasonalBakery(dt);
       notify("tick");
     }
 
@@ -1225,7 +1838,21 @@ window.GameModules.register("core", (GM) => {
     setPaused,
     playSfx,
     getRotatingEvent,
+    getActiveSeasonalEvent,
+    getSeasonalEventState,
+    claimSeasonalEventGoal,
+    getSeasonalBakeryState,
+    tickSeasonalBakery,
+    setSeasonalDistWeight,
+    applySeasonalDistPreset,
+    unlockSeasonalBakeryNode,
+    upgradeSeasonalBakeryNode,
+    collectSeasonalBakeryNode,
+    isBranchUnlocked,
     getMilestoneInfo,
+    getLabCost,
+    getHelperRecruitCount,
+    getHelperRecruitCost,
     getZoneUnitPrice,
     getZoneCycleTime,
     calcUpgradeCost,
