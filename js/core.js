@@ -1695,7 +1695,11 @@ window.GameModules.register("core", (GM) => {
       ep.bakery.snowflakes += 1;
       distributeHubResources(ep.bakery, ev.winterBakery);
       playSfx("tap");
+      saveGame(false);
       return { ok: true, nodeId, snowflakes: 1 };
+    }
+    if (nDef.floor === 2 || nDef.floor === 3) {
+      return { ok: false, reason: "auto_to_plaza" };
     }
     if (ns.outBuf >= 1) {
       const bonus = Math.max(1, nDef.snowflakeReward || 1) * Math.floor(ns.outBuf);

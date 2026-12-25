@@ -2065,3 +2065,211 @@ body::before {
     display: none;
   }
 }
+
+/* === Winter Bakery v3: Sticky SF Pill, Desktop 2-Col Layout, Cozy Buttons & Clear Icons === */
+.sf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #0f172a, #1e293b);
+  border: 1.5px solid #38bdf8;
+  color: #f0f9ff;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 1px 3px rgba(15,23,42,0.28);
+  white-space: nowrap;
+}
+.wb-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+.wb-map-col {
+  width: 100%;
+}
+.wb-side-col {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wb-map-wrap {
+  max-width: 440px;
+  border: 1.5px solid rgba(120, 53, 15, 0.28);
+  box-shadow: 0 6px 18px rgba(30, 58, 138, 0.16), inset 0 1px 0 rgba(255,255,255,0.35);
+}
+@media (min-width: 860px) {
+  .wb-layout {
+    display: grid;
+    grid-template-columns: minmax(410px, 500px) minmax(280px, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .wb-map-wrap {
+    max-width: 100%;
+    width: 100%;
+  }
+  .wb-side-col {
+    position: sticky;
+    top: 8px;
+  }
+}
+/* Full readable node titles (no truncation on gingerbread house!) */
+.wb-node {
+  min-width: 72px;
+  max-width: 118px;
+  padding: 4px 6px 5px;
+  border: 1.5px solid rgba(180, 83, 9, 0.45);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 3px 8px rgba(15,23,42,0.22);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.15s ease;
+}
+.wb-node:hover {
+  transform: translate(-50%, -52%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), 0 6px 14px rgba(15,23,42,0.28);
+}
+.wb-node:active {
+  transform: translate(-50%, -49%) scale(0.98);
+}
+.wb-node-finale {
+  min-width: 124px;
+  max-width: 172px;
+}
+.wb-node-name {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
+  max-width: none;
+  font-size: 9.5px;
+  line-height: 1.14;
+}
+/* Clearer snowdrift icons + crisp corner lock badge */
+.wb-snowdrift {
+  position: absolute;
+  border: 1.5px solid #7dd3fc;
+  box-shadow: inset 0 2px 5px rgba(255,255,255,0.92), 0 3px 8px rgba(30, 58, 138, 0.22);
+  color: #0f172a;
+}
+.wb-snowdrift .wb-node-img {
+  opacity: 0.78;
+  filter: drop-shadow(0 1px 1px rgba(15,23,42,0.22));
+}
+.wb-lock-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1.5px solid #60a5fa;
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+  box-shadow: 0 1px 3px rgba(15,23,42,0.25);
+}
+/* Cozy, refined button styles for Winter Yard & Winter Plaza */
+.wb-toolbar .btn,
+.wb-panel .btn,
+.wb-location-view .btn,
+.seasonal-event-chip,
+.wb-hub-node {
+  border-radius: 999px;
+  border: 1.5px solid rgba(120, 53, 15, 0.28);
+  font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 2px 5px rgba(61,36,18,0.14);
+  transition: transform 0.1s ease, filter 0.12s ease, box-shadow 0.12s ease;
+}
+.wb-toolbar .btn,
+.wb-panel .btn {
+  padding: 6px 12px;
+  font-size: 12px;
+  background: linear-gradient(180deg, #fffdf7, #f5e6c8);
+  color: #3d2412;
+}
+.wb-panel .btn-green,
+.wb-location-view .btn-green {
+  background: linear-gradient(180deg, #4ade80, #16a34a);
+  border-color: rgba(20, 83, 45, 0.45);
+  color: #ffffff;
+}
+.wb-panel .btn-amber,
+.wb-location-view .btn-amber {
+  background: linear-gradient(180deg, #fde047, #f59e0b);
+  border-color: rgba(146, 64, 14, 0.45);
+  color: #3d2412;
+}
+.wb-toolbar .btn:hover:not(:disabled),
+.wb-panel .btn:hover:not(:disabled),
+.wb-hub-node:hover,
+.seasonal-event-chip:hover {
+  filter: brightness(1.04);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 4px 10px rgba(61,36,18,0.2);
+}
+.wb-toolbar .btn:active:not(:disabled),
+.wb-panel .btn:active:not(:disabled),
+.wb-hub-node:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 2px rgba(61,36,18,0.18);
+}
+.wb-panel .btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.wb-hub-node {
+  padding: 7px 14px;
+  background: linear-gradient(135deg, #166534, #15803d);
+  border: 1.5px solid #fde68a;
+  color: #fefce8;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 4px 10px rgba(5,46,22,0.45);
+}
+.wb-step-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(120, 53, 15, 0.28);
+  background: linear-gradient(180deg, #fffdf7, #f5e6c8);
+  color: #3d2412;
+  font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 1px 2px rgba(61,36,18,0.12);
+}
+.wb-panel {
+  margin-top: 0;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(120, 53, 15, 0.22);
+  background: linear-gradient(180deg, #fffdf8, #fef7e6);
+  box-shadow: 0 4px 12px rgba(61,36,18,0.08);
+}
+.wb-branch-card {
+  margin-top: 0;
+  border-radius: 12px;
+  border: 1.5px solid rgba(22, 101, 52, 0.35);
+  box-shadow: 0 2px 6px rgba(22,101,52,0.08);
+}
+.wb-branch-card-locked {
+  border-color: rgba(100, 116, 139, 0.32);
+  box-shadow: none;
+}
+.wb-auto-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(219, 234, 254, 0.78);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  color: #1e3a8a;
+  font-size: 11px;
+  font-weight: 800;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-node:hover,
+  .wb-node:active {
+    transform: translate(-50%, -50%);
+  }
+}
