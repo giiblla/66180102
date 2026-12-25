@@ -464,7 +464,11 @@ window.GameModules.register("core", (GM) => {
     } catch (e) {
       GM.log("WARN", "localStorage save failed", e);
     }
-    if (sdk && !cloudLocked) sdk.saveCloud(state, forceCloud);
+    if (sdk && !cloudLocked && typeof sdk.saveCloud === "function") {
+      // Return the cloud write promise so payment acks can wait for durable storage.
+      return sdk.saveCloud(state, forceCloud);
+    }
+    return null;
   }
 
 
@@ -533,8 +537,8 @@ window.GameModules.register("core", (GM) => {
         state.totalGoldenPaws += 50;
       } else if (g.productId === "starter_pack") {
         addCoins(25000);
-        state.goldenPaws += 5;
-        state.totalGoldenPaws += 5;
+        state.goldenPaws += 20;
+        state.totalGoldenPaws += 20;
       } else {
         continue;
       }
@@ -556,15 +560,40 @@ window.GameModules.register("core", (GM) => {
     const res = await sdk.claimGrants();
     if (!res || !res.ok) return { ok: false, applied: 0 };
     const applied = applyGrants(res.grants);
-    if (typeof sdk.ackGrants === "function" && Array.isArray(res.grants) && res.grants.length) {
-      const ackIds = res.grants
-        .filter((g) => g && typeof g.chargeId === "string" && state.processedGrants[g.chargeId])
-        .map((g) => g.chargeId);
-      if (ackIds.length) {
-        try { await sdk.ackGrants(ackIds); } catch (_) {}
-      }
+    const acked = await ackProcessedGrants(res.grants);
+    return { ok: true, applied, acked: acked.acked || 0 };
+  }
+
+  // Acknowledge only after the current save (including processedGrants) is durably
+  // written to Telegram CloudStorage. If the cloud write fails, the server keeps
+  // the grant and the next sync retries; local processedGrants prevents double grants.
+  async function ackProcessedGrants(grants) {
+    if (!Array.isArray(grants) || !grants.length) return { ok: true, acked: 0 };
+    if (!state || !state.processedGrants) return { ok: false, acked: 0, reason: "no_state" };
+    if (!sdk || typeof sdk.ackGrants !== "function") return { ok: true, acked: 0 };
+    const ackIds = grants
+      .filter((g) => g && typeof g.chargeId === "string" && state.processedGrants[g.chargeId])
+      .map((g) => g.chargeId);
+    if (!ackIds.length) return { ok: true, acked: 0 };
+    let saved = null;
+    try {
+      saved = await saveGame(true);
+    } catch (_) {
+      saved = null;
     }
-    return { ok: true, applied };
+    if (!saved || saved.written !== true) {
+      return { ok: false, acked: 0, reason: "cloud_not_saved" };
+    }
+    try {
+      const res = await sdk.ackGrants(ackIds);
+      if (res && res.ok === true) {
+        const acked = Number(res.acked);
+        return { ok: true, acked: Number.isFinite(acked) ? acked : ackIds.length };
+      }
+      return { ok: false, acked: 0, reason: "ack_failed" };
+    } catch (_) {
+      return { ok: false, acked: 0, reason: "ack_failed" };
+    }
   }
 
   let offlineAwarded = false;
@@ -1950,6 +1979,7 @@ window.GameModules.register("core", (GM) => {
     grantPurchase,
     applyGrants,
     syncGrants,
+    ackProcessedGrants,
     maybeSubmitScore,
     getLastScoreSubmitAt: () => lastScoreSubmitAt,
     setPaused,

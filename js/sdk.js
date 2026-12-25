@@ -1,6 +1,7 @@
 window.GameModules.register("sdk", (GM) => {
   const cfg = Object.assign({
     starsBackendUrl: "",
+    channelUrl: "",
     adsgramRewardedBlockId: "",
     adsgramInterstitialBlockId: "",
     debug: false,
@@ -667,6 +668,31 @@ window.GameModules.register("sdk", (GM) => {
     return "";
   }
 
+  const CHANNEL_URL_RE = /^https:\/\/t\.me\/[A-Za-z0-9_]{3,}$/;
+
+  function getChannelUrl() {
+    const raw = cfg.channelUrl ? String(cfg.channelUrl).trim() : "";
+    return CHANNEL_URL_RE.test(raw) ? raw : "";
+  }
+
+  function openChannel() {
+    const url = getChannelUrl();
+    if (!url) return { ok: false, reason: "not_configured" };
+    try {
+      if (PLATFORM === "telegram" && tg && typeof tg.openTelegramLink === "function") {
+        tg.openTelegramLink(url);
+        return { ok: true, mode: "telegram", url };
+      }
+      if (typeof window !== "undefined" && typeof window.open === "function") {
+        window.open(url, "_blank", "noopener,noreferrer");
+        return { ok: true, mode: "browser", url };
+      }
+    } catch (_) {
+      return { ok: false, reason: "open_failed" };
+    }
+    return { ok: false, reason: "unavailable" };
+  }
+
   function getShareUrl(userId) {
     const uid = userId !== undefined && userId !== null && REF_ID_RE.test(String(userId)) ? String(userId) : getReferralId();
     const rawBot = cfg.botUsername ? String(cfg.botUsername).trim().replace(/^@+/, "") : "";
@@ -754,6 +780,8 @@ ${shareUrl}` : shareText);
     parseStartParam,
     getStartParam,
     getReferralId,
+    getChannelUrl,
+    openChannel,
     getShareUrl,
     copyText,
     shareFarm,

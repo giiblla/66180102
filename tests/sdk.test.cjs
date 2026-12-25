@@ -377,3 +377,24 @@ test("Adsgram rewarded enforces done===true, 20s cooldown, 20/day limit, and no_
   assert.equal(res.rewarded, true);
   assert.equal(adCalled, false);
 });
+
+test("getChannelUrl validates https://t.me/<handle> safely and rejects unsafe URLs", () => {
+  function initWithChannel(channelUrl) {
+    let factory;
+    const ctx = {
+      window: {
+        GAME_CONFIG: { channelUrl },
+        GameModules: { register(name, fn) { if (name === "sdk") factory = fn; } },
+        location: { search: "", hash: "" }
+      },
+      localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+      setTimeout, clearTimeout, Date, Math, Object, String, Boolean, RegExp, URLSearchParams
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, "js/sdk.js"), "utf8"), ctx);
+    return factory({ get() { return null; }, log() {} });
+  }
+  assert.equal(initWithChannel("https://t.me/paws_patches_news").getChannelUrl(), "https://t.me/paws_patches_news");
+  for (const bad of ["", "http://t.me/paws", "javascript:alert(1)", "https://evil.example/ch", "https://t.me/ab"]) {
+    assert.equal(initWithChannel(bad).getChannelUrl(), "", `Expected empty for ${bad}`);
+  }
+});

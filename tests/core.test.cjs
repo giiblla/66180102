@@ -141,7 +141,7 @@ test("server grants are applied exactly once and survive reload deduplication", 
   ];
   const coins0 = s.coins;
   assert.equal(core.applyGrants(grants), 3);
-  assert.equal(s.goldenPaws, 15);
+  assert.equal(s.goldenPaws, 30);
   assert.equal(s.coins, coins0 + 25000);
   assert.equal(s.noAds, true);
   assert.ok(cloudCalls.some(c => c.force === true));
@@ -421,6 +421,69 @@ test("H1: starter_pack grants 25K coins and 20 Golden Paws", () => {
   assert.equal(env.core.state.coins, beforeCoins + 25000);
   assert.equal(env.core.state.goldenPaws, 20);
   assert.equal(env.core.state.totalGoldenPaws, 20);
+
+  // The real Telegram Stars purchase path goes through applyGrants(), not
+  // grantPurchase() (which is only used by the debug/demo flow). Both must match
+  // the Worker description and the shop UI: 25,000 coins + 20 Golden Paws.
+  const paid = createCore();
+  const paidCoins = paid.core.state.coins;
+  assert.equal(paid.core.applyGrants([{ chargeId: "tg_starter_paid", productId: "starter_pack", ts: 1 }]), 1);
+  assert.equal(paid.core.state.coins, paidCoins + 25000);
+  assert.equal(paid.core.state.goldenPaws, 20);
+  assert.equal(paid.core.state.totalGoldenPaws, 20);
+});
+
+test("syncGrants acks a paid grant only after CloudStorage confirms the save", async () => {
+  const { core, sdkStub } = createCore();
+  let releaseCloudSave;
+  let cloudSaveCalls = 0;
+  sdkStub.saveCloud = () => {
+    cloudSaveCalls++;
+    return new Promise((resolve) => { releaseCloudSave = resolve; });
+  };
+  const ackCalls = [];
+  sdkStub.claimGrants = async () => ({
+    ok: true,
+    grants: [{ chargeId: "tg_paid_1", productId: "paws_10", ts: 1 }]
+  });
+  sdkStub.ackGrants = async (ids) => {
+    ackCalls.push(ids.slice());
+    return { ok: true, acked: ids.length };
+  };
+
+  const sync = core.syncGrants();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(core.state.goldenPaws, 10);
+  assert.ok(cloudSaveCalls >= 1, "expected a forced cloud save before ack");
+  assert.equal(ackCalls.length, 0, "must not ack while the cloud save is still in flight");
+
+  releaseCloudSave({ written: true });
+  const res = await sync;
+  assert.equal(res.ok, true);
+  assert.equal(res.applied, 1);
+  assert.equal(res.acked, 1);
+  assert.deepEqual(ackCalls, [["tg_paid_1"]]);
+});
+
+test("syncGrants keeps the server grant unacked when the cloud save fails", async () => {
+  const { core, sdkStub } = createCore();
+  sdkStub.saveCloud = async () => ({ written: false, reason: "part_write_failed" });
+  const ackCalls = [];
+  sdkStub.claimGrants = async () => ({
+    ok: true,
+    grants: [{ chargeId: "tg_paid_2", productId: "paws_50", ts: 1 }]
+  });
+  sdkStub.ackGrants = async (ids) => {
+    ackCalls.push(ids.slice());
+    return { ok: true };
+  };
+
+  const res = await core.syncGrants();
+  assert.equal(res.ok, true);
+  assert.equal(res.applied, 1);
+  assert.equal(core.state.goldenPaws, 50);
+  assert.equal(core.state.processedGrants.tg_paid_2 > 0, true);
+  assert.equal(ackCalls.length, 0, "server must keep the grant for a later retry");
 });
 
 test("H2/H5: shopHighlight triggers on first prestige and progress, clears once seen", () => {

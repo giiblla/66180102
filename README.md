@@ -71,9 +71,11 @@ node --check js/svg-assets.js
 node --check js/ui.js
 node tests/core.test.cjs
 node tests/sdk.test.cjs
-node tests/worker.test.mjs
+node tests/events.test.cjs
 node tests/i18n.test.cjs
 node tests/migrate.test.cjs
+node tests/ui-security.test.cjs
+node tests/worker.test.mjs
 ```
 
 Тесты покрывают миграцию и восстановление хелперов, MAX-вехи, VIP-заказы, чанкование/троттлинг облачных сохранений, обратную совместимость, проверку `initData`, `pre_checkout_query`, подписи webhook и идемпотентную запись платежа.

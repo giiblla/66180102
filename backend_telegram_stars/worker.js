@@ -259,37 +259,42 @@ async function handleClaim(request, env) {
 
   const pendingKey = `pending:${auth.userId}`;
   const grants = [];
+  const seen = new Set();
+  const addGrant = (g) => {
+    if (!g || typeof g !== "object" || typeof g.chargeId !== "string" || !g.chargeId) return;
+    if (!Object.prototype.hasOwnProperty.call(PRODUCTS, g.productId)) return;
+    if (seen.has(g.chargeId)) return;
+    seen.add(g.chargeId);
+    grants.push({ chargeId: g.chargeId, productId: g.productId, ts: Number(g.ts) || 0 });
+  };
   try {
-    const idxRaw = await env.PAYMENTS.get(pendingKey);
-    if (idxRaw) {
-      const parsed = JSON.parse(idxRaw);
-      if (Array.isArray(parsed)) {
-        for (const g of parsed) {
-          if (g && typeof g.chargeId === "string" && Object.prototype.hasOwnProperty.call(PRODUCTS, g.productId)) {
-            grants.push({ chargeId: g.chargeId, productId: g.productId, ts: Number(g.ts) || 0 });
-          }
-        }
-        return jsonResponse({ ok: true, grants }, 200, env);
-      }
-    }
-    // One-time fallback for grants written before the pending index existed.
+    // `grant:<userId>:<chargeId>` keys are the source of truth. The small pending
+    // index is only a cache: reading it exclusively loses a paid grant when two
+    // webhook deliveries race on its read-modify-write. Always list the grant keys.
     let cursor;
     do {
       const page = await env.PAYMENTS.list({ prefix: `grant:${auth.userId}:`, cursor });
       for (const key of page.keys || []) {
         const raw = await env.PAYMENTS.get(key.name);
         if (!raw) continue;
-        try {
-          const g = JSON.parse(raw);
-          if (g && typeof g.chargeId === "string" && Object.prototype.hasOwnProperty.call(PRODUCTS, g.productId)) {
-            grants.push({ chargeId: g.chargeId, productId: g.productId, ts: Number(g.ts) || 0 });
-          }
-        } catch (_) {}
+        try { addGrant(JSON.parse(raw)); } catch (_) {}
       }
       cursor = page.list_complete === false ? page.cursor : undefined;
     } while (cursor);
-    if (grants.length && typeof env.PAYMENTS.put === "function") {
-      await env.PAYMENTS.put(pendingKey, JSON.stringify(grants));
+
+    // Merge legacy pending entries (written before grant keys existed) and repair the cache.
+    const idxRaw = await env.PAYMENTS.get(pendingKey);
+    if (idxRaw) {
+      try {
+        const parsed = JSON.parse(idxRaw);
+        if (Array.isArray(parsed)) parsed.forEach(addGrant);
+      } catch (_) {}
+    }
+    const serialized = JSON.stringify(grants);
+    if (typeof env.PAYMENTS.put === "function" && idxRaw !== serialized) {
+      try {
+        await env.PAYMENTS.put(pendingKey, serialized);
+      } catch (_) {}
     }
   } catch (err) {
     console.error("PAYMENTS KV read failed", err && err.message);
@@ -689,6 +694,7 @@ async function updateDailyAggregates(env, events) {
     } catch (_) {}
     const stats = normalizeDayStats(parsed, day);
     const cidSet = new Set(stats.cids);
+    let dirty = false;
 
     for (const { ev, hour } of items) {
       if (ev.cid) {
@@ -696,13 +702,16 @@ async function updateDailyAggregates(env, events) {
         if (!cidSet.has(h) && cidSet.size < MAX_CIDS_PER_DAY) {
           cidSet.add(h);
           stats.cids.push(h);
+          dirty = true;
         }
       }
       if (TRACKED_EVENT_SET.has(ev.n)) {
         stats.counts[ev.n] = (stats.counts[ev.n] || 0) + 1;
+        dirty = true;
       }
       if (ev.n === "open") {
         stats.hours[hour] = (stats.hours[hour] || 0) + 1;
+        dirty = true;
       }
       if (ev.sid && (ev.n === "open" || ev.n === "session_heartbeat" || ev.n === "session_end")) {
         const dur = Number.isFinite(Number(ev.p.duration_sec))
@@ -710,15 +719,18 @@ async function updateDailyAggregates(env, events) {
           : 0;
         const cur = stats.sessions[ev.sid];
         if (cur) {
-          if (dur > cur.lastDur) cur.lastDur = dur;
-          if (ev.n === "open") cur.startHour = hour;
+          if (dur > cur.lastDur) { cur.lastDur = dur; dirty = true; }
+          if (ev.n === "open" && cur.startHour !== hour) { cur.startHour = hour; dirty = true; }
         } else if (Object.keys(stats.sessions).length < MAX_SESSIONS_PER_DAY) {
           stats.sessions[ev.sid] = { lastDur: dur, startHour: hour };
+          dirty = true;
         }
       }
     }
 
-    await env.ANALYTICS.put(key, JSON.stringify(stats), { expirationTtl: STATS_DAY_TTL_SEC });
+    if (dirty) {
+      await env.ANALYTICS.put(key, JSON.stringify(stats), { expirationTtl: STATS_DAY_TTL_SEC });
+    }
   }
 }
 
@@ -744,8 +756,18 @@ async function handleAnalytics(request, env) {
   if (env.ANALYTICS && typeof env.ANALYTICS.put === "function" && clean.length) {
     try {
       const nonce = newNonce();
+      const RAW_ANALYTICS_EVENTS = new Set([
+        "open",
+        "iap_grant",
+        "prestige",
+        "ad_watch",
+        "ad_reward",
+        "share_click",
+        "referral_reward"
+      ]);
       for (let i = 0; i < clean.length; i++) {
         const ev = clean[i];
+        if (!RAW_ANALYTICS_EVENTS.has(ev.n)) continue;
         const day = new Date(ev.ts).toISOString().slice(0, 10);
         await env.ANALYTICS.put(`ev:${day}:${ev.ts}:${nonce}${i}`, JSON.stringify(ev), { expirationTtl: ANALYTICS_TTL_SEC });
       }
@@ -764,7 +786,9 @@ function checkStatsAuth(request, url, env) {
   if (!env.STATS_KEY) {
     return { ok: false, status: 503, error: "STATS_KEY is not configured" };
   }
-  const supplied = request.headers.get("X-Stats-Key") || url.searchParams.get("key") || "";
+  // Header only: a key in the query string leaks into logs, browser history and
+  // referrers. The bundled dashboard already sends X-Stats-Key.
+  const supplied = request.headers.get("X-Stats-Key") || "";
   if (!supplied || !safeEqual(supplied, String(env.STATS_KEY))) {
     return { ok: false, status: 403, error: "Forbidden" };
   }
@@ -1255,7 +1279,12 @@ async function handleLeaderboardSubmit(request, env) {
   entries.sort((a, b) => (b.score - a.score) || ((a.ts || 0) - (b.ts || 0)));
   const trimmed = entries.slice(0, LEADERBOARD_STORE_LIMIT);
   if (changed) {
-    await env.PAYMENTS.put(LEADERBOARD_KEY, JSON.stringify(trimmed));
+    try {
+      await env.PAYMENTS.put(LEADERBOARD_KEY, JSON.stringify(trimmed));
+    } catch (err) {
+      console.error("LEADERBOARD KV write failed", err && err.message);
+      return lbJson({ ok: false, error: "Storage limit exceeded or unavailable" }, 503, env);
+    }
   }
   const rankIdx = trimmed.findIndex((e) => e.id === uid);
   return lbJson({

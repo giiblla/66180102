@@ -7,7 +7,7 @@ window.GameModules.register("analytics", (GM) => {
   const INSTALL_KEY = "paws_patches_install_day";
   const LAST_DAY_KEY = "paws_patches_last_open_day";
   const FLUSH_DELAY_MS = 5000;
-  const HEARTBEAT_MS = 30000;
+  const HEARTBEAT_MS = 600000;
   const MAX_QUEUE = 100;
   const MAX_BATCH = 25;
 

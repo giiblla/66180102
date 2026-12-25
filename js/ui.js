@@ -1367,10 +1367,10 @@ window.GameModules.register("ui", (GM) => {
       const isActive = can && r.day === curDay;
       const cls = isClaimed ? " reward-claimed" : (isActive ? " reward-active" : " reward-future");
       const right = isClaimed
-        ? `<span style="display:inline-flex; align-items:center; gap:6px;"><span>${label}</span><span class="reward-badge-claimed">✓</span></span>`
-        : `<span>${label}</span>`;
-      return `<div class="list-card${cls}">
-        <strong>${isClaimed ? "✓ " : ""}${escapeHtml(i18n.t("day_label"))} ${r.day}</strong>${right}
+        ? `<span class="cal-reward"><span class="cal-reward-label">${label}</span><span class="reward-badge-claimed">✓</span></span>`
+        : `<span class="cal-reward"><span class="cal-reward-label">${label}</span></span>`;
+      return `<div class="list-card cal-row${cls}">
+        <strong class="cal-day">${isClaimed ? "✓ " : ""}${escapeHtml(i18n.t("day_label"))} ${r.day}</strong>${right}
       </div>`;
     }).join("");
     openModal(i18n.t("calendar_title"), rows + (can ? `
@@ -1642,8 +1642,9 @@ window.GameModules.register("ui", (GM) => {
               let applied = 0;
               if (Array.isArray(res.grants) && res.grants.length > 0) {
                 applied = core.applyGrants(res.grants);
-                if (applied > 0 && typeof sdk.ackGrants === "function") {
-                  sdk.ackGrants(res.grants.map(g => g && g.chargeId).filter(Boolean)).catch(() => {});
+                if (typeof core.ackProcessedGrants === "function") {
+                  // The core waits for a successful cloud save before acking the server.
+                  core.ackProcessedGrants(res.grants).catch(() => {});
                 }
               }
               if (res.pending || applied === 0) {
@@ -1863,6 +1864,7 @@ window.GameModules.register("ui", (GM) => {
   function openSettings() {
     const s = core.state;
     const refUrl = sdk && typeof sdk.getShareUrl === "function" ? sdk.getShareUrl() : "";
+    const channelUrl = sdk && typeof sdk.getChannelUrl === "function" ? sdk.getChannelUrl() : "";
     const shareMsg = i18n.t("share_text").replace("{paws}", String(s.totalGoldenPaws || 0));
     openModal(i18n.t("settings_title"), `
       <div class="list-card"><strong>${i18n.t("lang")}</strong><div style="display:flex; gap:4px;">${["ru","en","tr"].map(l => `<button class="btn btn-sm ${i18n.getLang() === l ? "btn-amber" : ""}" data-set-lang="${l}" type="button" aria-pressed="${i18n.getLang() === l}">${l.toUpperCase()}</button>`).join("")}</div></div>
@@ -1889,6 +1891,10 @@ window.GameModules.register("ui", (GM) => {
         ${s.referrerId ? `<div style="font-size:12px;">${i18n.t("ref_invited_by")}: <strong>#${escapeHtml(s.referrerId)}</strong></div>` : ""}
         <div style="font-size:11px; color:var(--muted);">${i18n.t("ref_honest_note")}</div>
       </div>
+      ${channelUrl ? `<div class="list-card" style="flex-direction:column; align-items:stretch; gap:5px;">
+        <button class="btn btn-sm channel-btn" id="set-channel" type="button">📢 ${escapeHtml(i18n.t("channel_btn"))}</button>
+        <div style="font-size:11px; color:var(--muted);">${escapeHtml(i18n.t("channel_desc"))}</div>
+      </div>` : ""}
       ${GM.isDebug ? `<div class="list-card"><strong>${i18n.t("open_logs")}</strong><button class="btn btn-amber btn-sm" id="set-log">📋</button></div>` : ""}
       ${GM.isDebug ? `<div class="list-card"><strong>${i18n.t("reset_save")}</strong><button class="btn btn-sm" id="set-wipe">🗑️</button></div>` : ""}
     `);
@@ -1904,6 +1910,15 @@ window.GameModules.register("ui", (GM) => {
     $("set-snd").onclick = () => { s.soundOn = !s.soundOn; core.saveGame(); openSettings(); };
     $("set-save").onclick = () => { core.saveGame(true); showToast(i18n.t("saved_ok")); };
     if ($("set-reset-event")) $("set-reset-event").onclick = () => openResetEventModal();
+    if ($("set-channel") && sdk && typeof sdk.openChannel === "function") {
+      $("set-channel").onclick = () => {
+        const analytics = GM.get("analytics");
+        if (analytics && typeof analytics.track === "function") {
+          try { analytics.track("channel_open", {}); } catch (_) {}
+        }
+        sdk.openChannel();
+      };
+    }
     const expBtn = $("set-export");
     if (expBtn && typeof core.exportSaveCode === "function") {
       expBtn.onclick = async () => {

@@ -2311,3 +2311,52 @@ body::before {
   opacity: 0.58;
   cursor: default;
 }
+
+/* Calendar reward single-line alignment */
+.cal-row {
+  gap: 8px;
+}
+.cal-day {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.cal-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.cal-reward-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+@media (max-width: 340px) {
+  .cal-row {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+}
+
+/* Telegram channel button */
+.channel-btn {
+  width: 100%;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 800;
+  border: 1.5px solid #2b7fb8;
+  background: linear-gradient(180deg, #eef8ff 0%, #d4eeff 100%);
+  color: #164b70;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(22, 75, 112, 0.14);
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.channel-btn:hover {
+  filter: brightness(1.03);
+}
+.channel-btn:active {
+  transform: translateY(1px);
+}

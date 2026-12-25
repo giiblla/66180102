@@ -242,7 +242,7 @@ test("/analytics accepts valid batches, sanitizes events and enforces limits", a
   let resp = await worker.default.fetch(req("/analytics", payload), envA);
   assert.equal(resp.status, 200);
   assert.deepEqual(await resp.json(), { ok: true, accepted: 2 });
-  assert.equal(kv.size, 2);
+  assert.equal(kv.size, 1); // only critical 'open' writes raw ev:* key
   const [key1, rec1] = [...kv.entries()][0];
   assert.match(key1, /^ev:2026-12-24:/);
   assert.equal(rec1.opts.expirationTtl, 90 * 24 * 60 * 60);
@@ -268,7 +268,7 @@ test("/analytics accepts valid batches, sanitizes events and enforces limits", a
   assert.equal(resp.status, 413);
 });
 
-test("/claim uses O(1) pending index and /claim-ack prunes pending and grant while keeping charge audit", async () => {
+test("/claim lists grant keys and /claim-ack prunes pending and grant while keeping charge audit", async () => {
   const kv = new Map();
   let listCalls = 0;
   const envKv = { ...env, PAYMENTS: {
@@ -295,7 +295,7 @@ test("/claim uses O(1) pending index and /claim-ack prunes pending and grant whi
   assert.equal(resp.status, 200);
   const c1 = await resp.json();
   assert.deepEqual(c1.grants.map(g => g.chargeId), ["tg_ack_1"]);
-  assert.equal(listCalls, 0);
+  assert.ok(listCalls >= 1, "claim must read the grant:<userId>:* keys, not only the pending cache");
 
   resp = await worker.default.fetch(req("/claim-ack", { initData, chargeIds: ["tg_ack_1"] }), envKv);
   assert.equal(resp.status, 200);
@@ -306,6 +306,49 @@ test("/claim uses O(1) pending index and /claim-ack prunes pending and grant whi
   resp = await worker.default.fetch(req("/claim", { initData }), envKv);
   const c2 = await resp.json();
   assert.deepEqual(c2.grants, []);
+});
+
+test("/claim recovers a paid grant that a concurrent webhook lost from the pending index", async () => {
+  const kv = new Map();
+  const envKv = { ...env, PAYMENTS: {
+    async put(key, value) { kv.set(key, value); },
+    async get(key) { return kv.get(key) ?? null; },
+    async delete(key) { kv.delete(key); },
+    async list({ prefix = "" } = {}) {
+      return { keys: [...kv.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true };
+    }
+  } };
+  const grant1 = { chargeId: "tg_race_1", productId: "paws_10", userId: 777, ts: 1 };
+  const grant2 = { chargeId: "tg_race_2", productId: "starter_pack", userId: 777, ts: 2 };
+  kv.set("grant:777:tg_race_1", JSON.stringify(grant1));
+  kv.set("grant:777:tg_race_2", JSON.stringify(grant2));
+  kv.set("pending:777", JSON.stringify([{ chargeId: "tg_race_2", productId: "starter_pack", ts: 2 }]));
+
+  const initData = makeInitData(BOT_TOKEN, { id: 777 }, Math.floor(Date.now() / 1000));
+  let resp = await worker.default.fetch(req("/claim", { initData }), envKv);
+  assert.equal(resp.status, 200);
+  let data = await resp.json();
+  assert.deepEqual(data.grants.map(g => g.chargeId).sort(), ["tg_race_1", "tg_race_2"]);
+  assert.deepEqual(JSON.parse(kv.get("pending:777")).map(g => g.chargeId).sort(), ["tg_race_1", "tg_race_2"]);
+
+  kv.delete("grant:777:tg_race_2");
+  kv.set("pending:777", JSON.stringify([{ chargeId: "tg_legacy", productId: "paws_50", ts: 3 }]));
+  resp = await worker.default.fetch(req("/claim", { initData }), envKv);
+  data = await resp.json();
+  assert.deepEqual(data.grants.map(g => g.chargeId).sort(), ["tg_legacy", "tg_race_1"]);
+});
+
+test("GET /stats accepts STATS_KEY only in the X-Stats-Key header, not in the query string", async () => {
+  const envStats = { STATS_KEY: "s3cret_stats", ANALYTICS: { async get() { return null; } } };
+  let resp = await worker.default.fetch(new Request("https://worker.test/stats?key=s3cret_stats", { method: "GET" }), envStats);
+  assert.equal(resp.status, 403);
+  resp = await worker.default.fetch(
+    new Request("https://worker.test/stats", { method: "GET", headers: { "X-Stats-Key": "s3cret_stats" } }),
+    envStats
+  );
+  assert.equal(resp.status, 200);
+  const data = await resp.json();
+  assert.equal(data.ok, true);
 });
 
 test("/leaderboard/submit and /leaderboard store max scores, sanitize nicknames, and never leak PII", async () => {
@@ -485,4 +528,44 @@ test("/analytics rejects disallowed Origin header with 403 when ALLOWED_ORIGIN i
 
   const good = await worker.default.fetch(req("/analytics", payload, { Origin: "https://giiblla.github.io" }), envStrict);
   assert.equal(good.status, 200);
+});
+
+test("/analytics skips raw ev:* keys for session_heartbeat and avoids redundant aggregate writes", async () => {
+  let putCount = 0;
+  const store = new Map();
+  const analyticsKV = {
+    async get(k) { return store.has(k) ? store.get(k) : null; },
+    async put(k, v) { putCount++; store.set(k, v); }
+  };
+  const envA = { ...env, ANALYTICS: analyticsKV };
+  const ts = Date.UTC(2026, 11, 25, 12, 0, 0);
+  const hb = { v: 1, events: [{ n: "session_heartbeat", ts, sid: "s1", p: { duration_sec: 120 } }] };
+  const r1 = await worker.default.fetch(req("/analytics", hb), envA);
+  assert.equal(r1.status, 200);
+  const rawKeys = Array.from(store.keys()).filter((k) => k.startsWith("ev:"));
+  assert.equal(rawKeys.length, 0, "session_heartbeat must not create raw ev:* keys");
+  assert.equal(store.has("stats_day:2026-12-25"), true);
+  assert.equal(putCount, 1);
+
+  // Sending the same heartbeat with no increased duration must not rewrite KV
+  const r2 = await worker.default.fetch(req("/analytics", hb), envA);
+  assert.equal(r2.status, 200);
+  assert.equal(putCount, 1);
+});
+
+test("/leaderboard/submit returns JSON 503 when PAYMENTS KV put throws", async () => {
+  const failingKV = {
+    async get() { return null; },
+    async put() { throw new Error("KV put() limit exceeded for the day"); }
+  };
+  const envFail = { ...env, PAYMENTS: failingKV };
+  const initData = makeInitData(BOT_TOKEN, { id: 4242, first_name: "Tester" }, Math.floor(Date.now() / 1000));
+  const resp = await worker.default.fetch(
+    req("/leaderboard/submit", { initData, totalGoldenPaws: 15 }),
+    envFail
+  );
+  assert.equal(resp.status, 503);
+  const body = await resp.json();
+  assert.equal(body.ok, false);
+  assert.equal(body.error, "Storage limit exceeded or unavailable");
 });

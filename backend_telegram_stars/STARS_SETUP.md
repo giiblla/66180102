@@ -7,7 +7,7 @@
 | `productId` | Товар | Цена | Что делает |
 |---|---|---:|---|
 | `paws_10` | 10 Golden Paws | 15 ★ | +10 🐾 |
-| `starter_pack` | Стартовый набор | 25 ★ | +25 000 монет и +5 🐾 |
+| `starter_pack` | Стартовый набор | 25 ★ | +25 000 монет и +20 🐾 |
 | `paws_50` | 50 Golden Paws | 50 ★ | +50 🐾 |
 | `no_ads` | Отключение рекламы | 75 ★ | награды за рекламу сразу, без роликов |
 
@@ -63,7 +63,8 @@
 - `POST /webhook` — только с корректным `X-Telegram-Bot-Api-Secret-Token`:
   - `pre_checkout_query` → `ok: true` только если товар существует, пользователь совпадает, валюта `XTR`, сумма равна серверной цене;
   - `successful_payment` → повторно проверяет payload, пользователя, валюту и сумму, пишет `charge:<chargeId>` и `grant:<userId>:<chargeId>` в `PAYMENTS`. Обе записи идемпотентны.
-- `POST /claim` — проверяет `initData` и возвращает только гранты этого пользователя: `{ ok: true, grants: [{ chargeId, productId, ts }] }`.
+- `POST /claim` — проверяет `initData` и возвращает только гранты этого пользователя: `{ ok: true, grants: [{ chargeId, productId, ts }] }`. Список строится по ключам `grant:<userId>:*` (источник истины); `pending:<userId>` — кэш, который дополняется легаси-записями.
+- `POST /claim-ack` — подтверждает выдачу: удаляет ключи `grant:<userId>:<chargeId>` и чистит `pending:<userId>`. Клиент вызывает его только после успешной записи облачного сейва.
 - `POST /analytics` — принимает батч событий из `js/analytics.js` (`{ v: 1, events: [...] }`), чистит поля, отбрасывает неизвестные события и сохраняет в KV `ANALYTICS` на 90 дней (или пишет в лог, если binding не задан).
 
 ## Как начисляется товар
@@ -91,4 +92,4 @@
 ```
 /refund stx_1234567890abcdef
 ```
-Worker проверит запись `charge:<id>` в KV `PAYMENTS`, вызовет `refundStarPayment`, пометит платёж как `refunded: true` и удалит ещё не выданный грант из `pending:<userId>`.
+Worker проверит запись `charge:<id>` в KV `PAYMENTS`, вызовет `refundStarPayment`, пометит платёж как `refunded: true` и удалит ещё не выданный грант из `grant:<userId>:<id>` и `pending:<userId>`.

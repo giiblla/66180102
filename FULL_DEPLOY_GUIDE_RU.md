@@ -8,7 +8,7 @@
 
 1. Распакуйте содержимое архива `paws_and_patches_final_build.zip` в корень репозитория `giiblla/66180102` (файлы `index.html`, `js/`, `css/`, `assets/` должны лежать в корне).
 2. Запушьте изменения в ветку `main`.
-3. В репозитории откройте **Actions** и убедитесь, что workflow `.github/workflows/tests.yml` зелёный (проверка синтаксиса + все 6 тестовых наборов: `core`, `sdk`, `worker`, `i18n`, `migrate`, `ui-security`).
+3. В репозитории откройте **Actions** и убедитесь, что workflow `.github/workflows/tests.yml` зелёный (проверка синтаксиса + все 7 тестовых наборов: `core`, `events`, `sdk`, `worker`, `i18n`, `migrate`, `ui-security`).
 4. В **Settings → Pages** выберите Source: `Deploy from a branch`, ветка `main`, папка `/ (root)`. Зафиксируйте итоговый HTTPS-адрес игры (например, `https://giiblla.github.io/66180102/`).
 
 ---
@@ -23,7 +23,7 @@
    - **Secrets (секретные):**
      - `BOT_TOKEN` — токен бота от `@BotFather`.
      - `WEBHOOK_SECRET` — случайная строка для проверки заголовка `X-Telegram-Bot-Api-Secret-Token`.
-     - `STATS_KEY` — секретный ключ доступа к `GET /stats` и `GET /dashboard` (передаётся в `?key=...` или заголовке `X-Stats-Key`).
+     - `STATS_KEY` — секретный ключ доступа к `GET /stats` и `GET /dashboard` (передаётся только в заголовке `X-Stats-Key`; вариант `?key=...` отключён из соображений безопасности).
    - **Variables (обычные переменные):**
      - `WEBAPP_URL` — публичный HTTPS-адрес игры (для кнопки `web_app` в `/start`).
      - `ALLOWED_ORIGIN` — origin вашей игры, например `https://giiblla.github.io` (для CORS и проверки `Origin` на `POST /analytics`; можно перечислить несколько через запятую).
@@ -91,7 +91,7 @@ window.GAME_CONFIG = {
 4. Экспорт/импорт `PP8:...` в «Настройках»: экспорт копирует код без личных данных, импорт валидирует и просит подтверждение.
 5. Рейтинг (`GET /leaderboard`) и кнопка «Поделиться фермой» (`openTelegramLink`).
 6. Магазин Stars: проверьте порядок (`starter_pack` `25K + 20 🐾`, `no_ads`, `paws_10`, `paws_50` с бейджем `−33%`), проведите **1 реальную тестовую покупку на 15 ★** и проверьте доставку через `/claim`. При необходимости проверьте `/refund <charge_id>` с аккаунта `ADMIN_TELEGRAM_ID`.
-7. Дашборд аналитики: откройте `https://<worker>.workers.dev/dashboard?key=<STATS_KEY>` и убедитесь, что события `open`, `first_tap`, `zone_unlock`, `quest_complete`, `shop_open` и `iap_grant` поступают.
+7. Дашборд аналитики: откройте `https://<worker>.workers.dev/dashboard`, введите `STATS_KEY` в поле на странице и убедитесь, что события `open`, `first_tap`, `zone_unlock`, `quest_complete`, `shop_open` и `iap_grant` поступают.
 8. Безопасность: проверьте, что без `?debug=1` нет кнопок demo-покупки, сброса сейва и панели логов, а `POST /analytics` с чужим `Origin` возвращает `403`.
 
 ---
