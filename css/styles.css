@@ -1960,3 +1960,108 @@ body::before {
     stroke-dasharray: none;
   }
 }
+
+/* === Winter Bakery v2: Icons, Snowdrifts, Progression Stages & Region Views === */
+.wb-location-view {
+  animation: wbFadeIn 0.25s ease-out;
+}
+@keyframes wbFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.wb-node {
+  min-width: 68px;
+  max-width: 108px;
+  padding: 3px 5px 4px;
+}
+.wb-node-img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto 1px;
+  filter: drop-shadow(0 1px 1px rgba(15,23,42,0.28));
+}
+.wb-inline-ico {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  vertical-align: middle;
+  margin-right: 3px;
+}
+.wb-node-name {
+  display: block;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.08;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Visual progression stages */
+.wb-stage-1 {
+  background: rgba(255, 251, 235, 0.96);
+  border-color: #f59e0b;
+}
+.wb-stage-2 {
+  background: linear-gradient(180deg, #fef9c3, #fde68a);
+  border-color: #d97706;
+  box-shadow: 0 3px 0 rgba(120, 53, 15, 0.65), 0 0 12px rgba(251, 191, 36, 0.55);
+}
+.wb-stage-3 {
+  background: linear-gradient(180deg, #fef08a, #fbbf24);
+  border-color: #fefce8;
+  box-shadow: 0 3px 0 rgba(120, 53, 15, 0.75), 0 0 16px rgba(253, 224, 71, 0.85);
+}
+.wb-stage-finale-lit {
+  background: linear-gradient(180deg, #fffbeb, #fde047);
+  border-color: #fb7185;
+  box-shadow: 0 3px 0 #881337, 0 0 22px rgba(253, 224, 71, 0.95), 0 0 36px rgba(251, 113, 133, 0.6);
+  animation: wbTwinkle 2.2s ease-in-out infinite;
+}
+@keyframes wbTwinkle {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.1); }
+}
+/* Physical Snowdrift mound over locked nodes */
+.wb-snowdrift {
+  background:
+    radial-gradient(ellipse 80% 55% at 35% 42%, #ffffff 0%, #e0f2fe 62%, #bae6fd 100%);
+  border: 2px solid #93c5fd;
+  border-radius: 18px 18px 12px 12px;
+  color: #1e3a8a;
+  box-shadow: 0 3px 0 rgba(30, 58, 138, 0.45), inset 0 2px 4px rgba(255,255,255,0.9);
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+.wb-snowdrift .wb-node-img {
+  opacity: 0.35;
+  filter: grayscale(0.7) blur(0.4px);
+}
+.wb-snowdrift-melting {
+  opacity: 0;
+  transform: translate(-50%, -42%) scale(0.82);
+}
+.wb-region-bar {
+  flex-wrap: wrap;
+}
+.wb-region-bar .region-btn {
+  flex: 1 1 auto;
+  min-width: 72px;
+  font-size: 11px;
+  padding: 6px 8px;
+}
+.wb-sled-img {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-location-view,
+  .wb-stage-finale-lit,
+  .wb-snowdrift {
+    animation: none;
+    transition: none;
+  }
+  .wb-sled-img {
+    display: none;
+  }
+}

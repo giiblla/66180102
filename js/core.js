@@ -127,7 +127,7 @@ window.GameModules.register("core", (GM) => {
       }
     }
     if (typeof raw.autoManagerEnabled === "boolean") s.autoManagerEnabled = raw.autoManagerEnabled;
-    if (raw.activeMapRegion === "island") s.activeMapRegion = "island";
+    if (["island", "winter_yard", "winter_greenhouse"].includes(raw.activeMapRegion)) s.activeMapRegion = raw.activeMapRegion;
 
     for (const z of data.ZONES) {
       if (raw.zones && raw.zones[z.id]) {
@@ -1333,6 +1333,9 @@ window.GameModules.register("core", (GM) => {
     for (const r of (cfg.rawResources || [])) {
       if (!Number.isFinite(b.hub[r]) || b.hub[r] < 0) b.hub[r] = 0;
     }
+    for (const r of Object.keys(cfg.hubRoutes || {})) {
+      if (!Number.isFinite(b.hub[r]) || b.hub[r] < 0) b.hub[r] = 0;
+    }
     if (!b.distWeights || typeof b.distWeights !== "object") b.distWeights = {};
     const routes = cfg.hubRoutes || {};
     const defW = cfg.defaultWeights || {};
@@ -1485,17 +1488,32 @@ window.GameModules.register("core", (GM) => {
         const reqEntries = Object.entries(recipe);
         const cap = nDef.bufCap || 20;
 
-        // Move upstream crafted items into this node's inputBuf up to bufCap
+        // Legacy compatibility: move any crafted output remaining in outBuf to Winter Plaza (hub)
+        if (nDef.floor < 4 && ns.outBuf > 0) {
+          b.hub[nDef.id] = (b.hub[nDef.id] || 0) + ns.outBuf;
+          ns.outBuf = 0;
+        }
+        // Move any upstream non-raw output into hub and dispatch only non-raw resources
+        let movedCrafted = false;
         for (const [reqId] of reqEntries) {
           if (rawSet.has(reqId)) continue;
           const up = b.nodes[reqId];
-          if (!up || up.outBuf <= 0) continue;
-          const cur = ns.inputBuf[reqId] || 0;
-          const room = Math.max(0, cap - cur);
-          if (room <= 0) continue;
-          const take = Math.min(up.outBuf, room);
-          up.outBuf -= take;
-          ns.inputBuf[reqId] = cur + take;
+          if (up && up.outBuf > 0) {
+            b.hub[reqId] = (b.hub[reqId] || 0) + up.outBuf;
+            up.outBuf = 0;
+            movedCrafted = true;
+          }
+        }
+        if (movedCrafted || reqEntries.some(([rid]) => !rawSet.has(rid) && (b.hub[rid] || 0) > 0)) {
+          for (const [reqId] of reqEntries) {
+            if (rawSet.has(reqId)) continue;
+            const pool = b.hub[reqId] || 0;
+            if (pool <= 0) continue;
+            const room = Math.max(0, cap - (ns.inputBuf[reqId] || 0));
+            const give = Math.min(pool, room);
+            ns.inputBuf[reqId] = (ns.inputBuf[reqId] || 0) + give;
+            b.hub[reqId] = Math.max(0, pool - give);
+          }
         }
 
         // Check if ingredients are available to run a craft cycle
@@ -1511,7 +1529,11 @@ window.GameModules.register("core", (GM) => {
           for (const [reqId, qty] of reqEntries) {
             ns.inputBuf[reqId] = Math.max(0, (ns.inputBuf[reqId] || 0) - qty);
           }
-          ns.outBuf = (ns.outBuf || 0) + 1;
+          if (nDef.floor < 4) {
+            b.hub[nDef.id] = (b.hub[nDef.id] || 0) + 1;
+          } else {
+            ns.outBuf = (ns.outBuf || 0) + 1;
+          }
           ns.totalCrafted = (ns.totalCrafted || 0) + 1;
           b.snowflakes += (nDef.snowflakeReward || 1);
 
@@ -1622,7 +1644,7 @@ window.GameModules.register("core", (GM) => {
     const ep = ensureSeasonalEventProgress(ev, dayKey);
     const ns = ep.bakery.nodes[nodeId];
     if (!ns.unlocked) return { ok: false, reason: "locked" };
-    const cost = Math.max(1, Math.round((nDef.upgradeBaseCost || 15) * Math.pow(1.45, ns.level - 1)));
+    const cost = Math.max(1, Math.round((nDef.upgradeBaseCost || 45) * Math.pow(1.65, ns.level - 1)));
     if (ep.bakery.snowflakes < cost) return { ok: false, reason: "no_snowflakes" };
     ep.bakery.snowflakes -= cost;
     ns.level += 1;

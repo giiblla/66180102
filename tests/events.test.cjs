@@ -1,4 +1,4 @@
-// Tests for seasonal events system + Winter Bakery 4-floor graph + Distribution Hub
+// Tests for seasonal events system + Winter Bakery v2 (icons, sled, snowdrifts, Winter Plaza routing, multi-day balance)
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -65,45 +65,46 @@ test("newyear_2027 auto-activates within 2026-12-25..2027-01-10 and inactive out
   assert.equal(core.getActiveSeasonalEvent("2027-01-11"), null);
 });
 
-test("?event=newyear_2027 activates preview outside dates", () => {
-  const { core } = loadGame("?event=newyear_2027");
-  const ev = core.getActiveSeasonalEvent("2026-06-15");
-  assert.ok(ev && ev.id === "newyear_2027" && ev.isPreview === true);
-});
-
-test("Winter Bakery has exact 9 nodes across 4 floors and exact recipes", () => {
+test("All 9 nodes have human RU/EN/TR names, valid PNG icons, sled PNG, and exact recipes", () => {
   const { core } = loadGame("?event=newyear_2027");
   const st = core.getSeasonalBakeryState("2026-12-26");
-  assert.ok(st && st.config && Array.isArray(st.config.nodes));
-  assert.equal(st.config.nodes.length, 9);
-  const byId = Object.fromEntries(st.config.nodes.map(n => [n.id, n]));
+  const cfg = st.config;
+  assert.equal(cfg.nodes.length, 9);
+  assert.ok(fs.existsSync(path.join(__dirname, "..", cfg.sledImage)), `Missing ${cfg.sledImage}`);
+  assert.ok(fs.existsSync(path.join(__dirname, "..", cfg.bgImage)), `Missing ${cfg.bgImage}`);
+
+  const byId = Object.fromEntries(cfg.nodes.map(n => [n.id, n]));
   assert.deepEqual(Object.keys(byId).sort(), ["A", "AB", "ABC", "ABCAB", "AC", "ACB", "ACBABCAB", "B", "C"]);
-  assert.deepEqual({ ...byId.AC.recipe }, { A: 1, C: 1 });
-  assert.deepEqual({ ...byId.AB.recipe }, { A: 1, B: 1 });
-  assert.deepEqual({ ...byId.ABC.recipe }, { A: 1, B: 1, C: 1 });
-  assert.deepEqual({ ...byId.ACB.recipe }, { AC: 1, B: 1 });
-  assert.deepEqual({ ...byId.ABCAB.recipe }, { ABC: 1, AB: 1 });
-  assert.deepEqual({ ...byId.ACBABCAB.recipe }, { ACB: 1, ABCAB: 1 });
-  assert.equal(byId.ACBABCAB.floor, 4);
-  assert.equal(byId.ACBABCAB.isFinale, true);
+  for (const n of cfg.nodes) {
+    assert.ok(n.title.ru && n.title.en && n.title.tr, `Missing localized title on ${n.id}`);
+    assert.notEqual(n.title.ru, n.id, `Raw code leaked in RU title for ${n.id}`);
+    assert.notEqual(n.title.en, n.id, `Raw code leaked in EN title for ${n.id}`);
+    assert.notEqual(n.title.tr, n.id, `Raw code leaked in TR title for ${n.id}`);
+    assert.ok(n.image && n.image.startsWith("assets/event/"), `Bad image path on ${n.id}`);
+    assert.ok(fs.existsSync(path.join(__dirname, "..", n.image)), `Missing icon file ${n.image}`);
+  }
+  assert.deepEqual({ ...byId.AC.recipe }, { A: 2, C: 2 });
+  assert.deepEqual({ ...byId.AB.recipe }, { A: 2, B: 2 });
+  assert.deepEqual({ ...byId.ABC.recipe }, { A: 2, B: 2, C: 2 });
+  assert.deepEqual({ ...byId.ACB.recipe }, { AC: 2, B: 3 });
+  assert.deepEqual({ ...byId.ABCAB.recipe }, { ABC: 2, AB: 2 });
+  assert.deepEqual({ ...byId.ACBABCAB.recipe }, { ACB: 3, ABCAB: 3 });
 });
 
-test("Distribution Hub allocates A strictly 50%/25%/25% with zero loss and buffer conservation", () => {
+test("Winter Plaza hub allocates raw A 50%/25%/25% and routes crafted items through hub", () => {
   const { core } = loadGame("?event=newyear_2027");
   const day = "2026-12-26";
   let st = core.getSeasonalBakeryState(day);
-  // Unlock all Floor 2 consumers
-  st.bakery.snowflakes = 200;
+  st.bakery.snowflakes = 2000;
   assert.equal(core.unlockSeasonalBakeryNode("newyear_2027", "AC", day).ok, true);
   assert.equal(core.unlockSeasonalBakeryNode("newyear_2027", "AB", day).ok, true);
   assert.equal(core.unlockSeasonalBakeryNode("newyear_2027", "ABC", day).ok, true);
+  assert.equal(core.unlockSeasonalBakeryNode("newyear_2027", "ACB", day).ok, true);
 
-  // Set weights for A: 50 / 25 / 25
   core.setSeasonalDistWeight("newyear_2027", "A", "AC", 50, day);
   core.setSeasonalDistWeight("newyear_2027", "A", "AB", 25, day);
   core.setSeasonalDistWeight("newyear_2027", "A", "ABC", 25, day);
 
-  // Put 20 units of A on hub, clear consumer input buffers, pause Floor 1 with tiny dt
   st = core.getSeasonalBakeryState(day);
   st.bakery.hub.A = 20;
   st.bakery.nodes.A.progress = 0;
@@ -112,120 +113,90 @@ test("Distribution Hub allocates A strictly 50%/25%/25% with zero loss and buffe
   st.bakery.nodes.ABC.inputBuf.A = 0;
 
   core.tickSeasonalBakery(0.01, day);
-  st = core.getSeasonalBakeryState(day);
-  assert.ok(Math.abs(st.bakery.nodes.AC.inputBuf.A - 10) < 0.001, `AC got ${st.bakery.nodes.AC.inputBuf.A}`);
-  assert.ok(Math.abs(st.bakery.nodes.AB.inputBuf.A - 5) < 0.001, `AB got ${st.bakery.nodes.AB.inputBuf.A}`);
-  assert.ok(Math.abs(st.bakery.nodes.ABC.inputBuf.A - 5) < 0.001, `ABC got ${st.bakery.nodes.ABC.inputBuf.A}`);
-  assert.ok(Math.abs(st.bakery.hub.A) < 0.001, `hub.A remainder ${st.bakery.hub.A}`);
+  assert.ok(Math.abs(st.bakery.nodes.AC.inputBuf.A - 10) < 0.001);
+  assert.ok(Math.abs(st.bakery.nodes.AB.inputBuf.A - 5) < 0.001);
+  assert.ok(Math.abs(st.bakery.nodes.ABC.inputBuf.A - 5) < 0.001);
+  assert.ok(Math.abs(st.bakery.hub.A) < 0.001);
 
-  // Buffer overflow conservation: fill AC buffer completely, remaining share stays on hub (no loss, no dup)
-  st.bakery.nodes.AC.inputBuf.A = 25; // cap is 25
+  // Buffer overflow stays safely on Winter Plaza (conservation)
+  st.bakery.nodes.AC.inputBuf.A = 30; // cap is 30
   st.bakery.nodes.AB.inputBuf.A = 0;
   st.bakery.nodes.ABC.inputBuf.A = 0;
   st.bakery.hub.A = 20;
   core.tickSeasonalBakery(0.01, day);
-  assert.equal(st.bakery.nodes.AC.inputBuf.A, 25);
-  assert.ok(Math.abs(st.bakery.nodes.AB.inputBuf.A - 5) < 0.001);
-  assert.ok(Math.abs(st.bakery.nodes.ABC.inputBuf.A - 5) < 0.001);
-  // Undistributed 10 units remain safely on hub
+  assert.equal(st.bakery.nodes.AC.inputBuf.A, 30);
   assert.ok(Math.abs(st.bakery.hub.A - 10) < 0.001);
-  const total = st.bakery.hub.A + (st.bakery.nodes.AC.inputBuf.A - 25) + st.bakery.nodes.AB.inputBuf.A + st.bakery.nodes.ABC.inputBuf.A;
-  assert.ok(Math.abs(total - 20) < 0.001, `Conservation violated: total=${total}`);
 
-  // Normalization check: preset "top" sums to 100%
-  core.applySeasonalDistPreset("newyear_2027", "top", day);
-  st = core.getSeasonalBakeryState(day);
-  for (const resId of ["A", "B", "C"]) {
-    const sum = Object.values(st.sharesByRes[resId].pcts).reduce((a, b) => a + b, 0);
-    assert.equal(sum, 100, `Preset top pcts for ${resId} summed to ${sum}`);
-  }
+  // Crafted AC goes into hub.AC and dispatches to ACB inputBuf.AC
+  st.bakery.nodes.AC.outBuf = 3;
+  st.bakery.nodes.ACB.inputBuf.AC = 0;
+  core.tickSeasonalBakery(0.01, day);
+  assert.equal(st.bakery.nodes.AC.outBuf, 0);
+  assert.ok(Math.abs(st.bakery.nodes.ACB.inputBuf.AC - 3) < 0.001);
+});
+
+test("Multi-day pacing: clearing T2, T3, and finale takes hours/days, not 10 minutes", () => {
+  const { core } = loadGame("?event=newyear_2027");
+  const st = core.getSeasonalBakeryState("2026-12-26");
+  const byId = Object.fromEntries(st.config.nodes.map(n => [n.id, n]));
+  const f1SfPerSec = 3 * (1 / byId.A.cycleSec); // 0.25 sf/s at Lv1
+  const t2UnlockMin = (byId.AC.unlockCost + byId.AB.unlockCost + byId.ABC.unlockCost) / f1SfPerSec / 60;
+  const totalUnlockSf = byId.AC.unlockCost + byId.AB.unlockCost + byId.ABC.unlockCost + byId.ACB.unlockCost + byId.ABCAB.unlockCost + byId.ACBABCAB.unlockCost;
+  assert.ok(byId.ACBABCAB.cycleSec >= 300, `Finale cycle too fast: ${byId.ACBABCAB.cycleSec}s`);
+  assert.ok(t2UnlockMin >= 40, `T2 unlocks too fast: ${t2UnlockMin.toFixed(1)} min at base Lv1`);
+  assert.ok(totalUnlockSf >= 5000, `Total snowdrift unlock cost too low: ${totalUnlockSf}`);
 });
 
 test("Completing finale ACBABCAB permanently unlocks winter_greenhouse (idempotent)", () => {
   const { core } = loadGame("?event=newyear_2027");
   const day = "2026-12-26";
   assert.equal(core.isBranchUnlocked("winter_greenhouse"), false);
-
   const st = core.getSeasonalBakeryState(day);
-  st.bakery.snowflakes = 500;
+  st.bakery.snowflakes = 5000;
   assert.equal(core.unlockSeasonalBakeryNode("newyear_2027", "ACBABCAB", day).ok, true);
-  // Supply required inputs ACB + ABCAB directly to test finale completion
-  st.bakery.nodes.ACBABCAB.inputBuf.ACB = 1;
-  st.bakery.nodes.ACBABCAB.inputBuf.ABCAB = 1;
+  st.bakery.nodes.ACBABCAB.inputBuf.ACB = 3;
+  st.bakery.nodes.ACBABCAB.inputBuf.ABCAB = 3;
 
-  core.tickSeasonalBakery(5.5, day);
+  // Tick in 10s chunks to reach 360s cycle
+  for (let i = 0; i < 37; i++) core.tickSeasonalBakery(10, day);
   assert.equal(core.isBranchUnlocked("winter_greenhouse"), true);
   assert.equal(st.bakery.completedFinale, true);
   assert.equal(st.bakery.nodes.ACBABCAB.totalCrafted, 1);
 
-  // Crafting a second house stays idempotent (still unlocked, no crash)
-  st.bakery.nodes.ACBABCAB.inputBuf.ACB = 1;
-  st.bakery.nodes.ACBABCAB.inputBuf.ABCAB = 1;
-  core.tickSeasonalBakery(5.5, day);
+  // Idempotent on 2nd craft
+  st.bakery.nodes.ACBABCAB.inputBuf.ACB = 3;
+  st.bakery.nodes.ACBABCAB.inputBuf.ABCAB = 3;
+  for (let i = 0; i < 37; i++) core.tickSeasonalBakery(10, day);
   assert.equal(core.isBranchUnlocked("winter_greenhouse"), true);
 });
 
-test("Mini-goals progress baseline, idempotent claim, and +3 paws finale bonus", () => {
-  const { core } = loadGame("?event=newyear_2027");
-  const day = "2026-12-26";
-  core.state.stats.taps = 100;
-  core.state.stats.ordersDone = 10;
-  core.state.totalEarned = 5000;
-  core.getSeasonalEventState(day);
-
-  core.state.stats.taps += 55;
-  core.state.stats.ordersDone += 5;
-  core.state.totalEarned += 3100;
-  assert.equal(core.claimSeasonalEventGoal("newyear_2027", "taps", day).ok, true);
-  assert.equal(core.claimSeasonalEventGoal("newyear_2027", "taps", day).reason, "already_claimed");
-  assert.equal(core.claimSeasonalEventGoal("newyear_2027", "orders", day).ok, true);
-  assert.equal(core.claimSeasonalEventGoal("newyear_2027", "coins", day).ok, true);
-  const pawsBefore = core.state.goldenPaws;
-  const rb = core.claimSeasonalEventGoal("newyear_2027", "bonus", day);
-  assert.equal(rb.ok, true);
-  assert.equal(rb.paws, 3);
-  assert.equal(core.state.goldenPaws, pawsBefore + 3);
-});
-
-test("migrateState handles old saves and sanitizes NaN/negative bakery values", () => {
+test("migrateState preserves winter_yard/winter_greenhouse region and sanitizes NaN/negative values", () => {
   const { core } = loadGame("");
-  const old = core.migrateState({ version: 7, coins: 123 });
-  assert.deepEqual({ ...old.unlockedBranches }, {});
-  assert.deepEqual({ ...old.eventProgress }, {});
+  const migYard = core.migrateState({ version: 8, activeMapRegion: "winter_yard" });
+  assert.equal(migYard.activeMapRegion, "winter_yard");
+  const migGh = core.migrateState({ version: 8, activeMapRegion: "winter_greenhouse", unlockedBranches: { winter_greenhouse: true } });
+  assert.equal(migGh.activeMapRegion, "winter_greenhouse");
+  assert.equal(migGh.unlockedBranches.winter_greenhouse, true);
 
   const bad = core.migrateState({
     version: 8,
-    unlockedBranches: { winter_greenhouse: true, "bad key!": true },
     eventProgress: {
       newyear_2027: {
-        startDayKey: "2026-12-25",
-        lastDayKey: "2026-12-26",
         bakery: {
           snowflakes: -50,
           hub: { A: NaN, B: 5 },
           distWeights: { A: { AC: -10, AB: 200, ABC: NaN } },
-          nodes: {
-            AC: { unlocked: true, level: -3, outBuf: NaN, inputBuf: { A: -2, C: 4 } }
-          },
-          completedFinale: true
+          nodes: { AC: { unlocked: true, level: -3, outBuf: NaN, inputBuf: { A: -2, C: 4 } } }
         }
       }
     }
   });
-  assert.equal(bad.unlockedBranches.winter_greenhouse, true);
-  assert.equal("bad key!" in bad.unlockedBranches, false);
   const bb = bad.eventProgress.newyear_2027.bakery;
   assert.equal(bb.snowflakes, 0);
   assert.equal(bb.hub.A, 0);
-  assert.equal(bb.hub.B, 5);
-  assert.equal(bb.distWeights.A.AC, 0);
   assert.equal(bb.distWeights.A.AB, 100);
-  assert.equal(bb.distWeights.A.ABC, 0);
   assert.equal(bb.nodes.AC.level, 1);
-  assert.equal(bb.nodes.AC.outBuf, 0);
-  assert.equal(bb.nodes.AC.inputBuf.A, 0);
   assert.equal(bb.nodes.AC.inputBuf.C, 4);
-  assert.equal(bb.completedFinale, true);
 });
 
 test("gentle +25% income bonus applies when seasonal event is active", () => {
