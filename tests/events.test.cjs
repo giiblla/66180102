@@ -211,4 +211,51 @@ test("gentle +25% income bonus applies when seasonal event is active", () => {
   assert.ok(ratio >= 1.15 && ratio <= 1.35, `Expected ~1.25x ratio, got ${ratio}`);
 });
 
+
+test("resetEventState resets event progress and optionally winter_greenhouse while keeping main farm intact", () => {
+  const { core } = loadGame("?event=newyear_2027");
+  const day = "2026-12-26";
+  core.state.coins = 123456;
+  core.state.goldenPaws = 42;
+  core.state.totalGoldenPaws = 50;
+  core.state.prestigeCount = 2;
+  core.state.noAds = true;
+  core.state.processedGrants = { tx_1: 1234 };
+  core.state.zones.wheat.level = 15;
+  core.state.referralCount = 5;
+  core.state.ownedHelpers = { h_barista: 3 };
+
+  let st = core.getSeasonalBakeryState(day);
+  st.bakery.snowflakes = 9999;
+  core.unlockSeasonalBakeryNode("newyear_2027", "AC", day);
+  st.bakery.hub.A = 55;
+  st.bakery.completedFinale = true;
+  core.state.unlockedBranches.winter_greenhouse = true;
+  core.state.activeMapRegion = "winter_greenhouse";
+
+  const r1 = core.resetEventState("newyear_2027", { resetBranchUnlock: false });
+  assert.equal(r1.ok, true);
+  assert.equal(core.isBranchUnlocked("winter_greenhouse"), true);
+  st = core.getSeasonalBakeryState(day);
+  assert.equal(st.bakery.snowflakes, st.config.startSnowflakes);
+  assert.equal(st.bakery.nodes.AC.unlocked, false);
+  assert.equal(st.bakery.hub.A, 0);
+  assert.equal(st.bakery.completedFinale, false);
+
+  const r2 = core.resetEventState("newyear_2027", { resetBranchUnlock: true });
+  assert.equal(r2.ok, true);
+  assert.equal(core.isBranchUnlocked("winter_greenhouse"), false);
+  assert.equal(core.state.activeMapRegion, "farm");
+
+  assert.equal(core.state.coins, 123456);
+  assert.equal(core.state.goldenPaws, 42);
+  assert.equal(core.state.totalGoldenPaws, 50);
+  assert.equal(core.state.prestigeCount, 2);
+  assert.equal(core.state.noAds, true);
+  assert.equal(core.state.processedGrants.tx_1, 1234);
+  assert.equal(core.state.zones.wheat.level, 15);
+  assert.equal(core.state.referralCount, 5);
+  assert.equal(core.state.ownedHelpers.h_barista, 3);
+});
+
 console.log(`\nEvents tests: ${passed} pass, 0 fail`);

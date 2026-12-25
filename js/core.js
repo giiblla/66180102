@@ -654,6 +654,35 @@ window.GameModules.register("core", (GM) => {
     };
   }
 
+  function resetEventState(eventId = "newyear_2027", opts = {}) {
+    if (!state) return { ok: false, reason: "no_state" };
+    const resetBranchUnlock = opts && typeof opts.resetBranchUnlock === "boolean" ? opts.resetBranchUnlock : true;
+    const list = getSeasonalEventsList();
+    const ev = list.find(e => e && e.id === eventId) || getActiveSeasonalEvent();
+    const targetId = ev && ev.id ? ev.id : String(eventId || "newyear_2027");
+
+    if (!state.eventProgress || typeof state.eventProgress !== "object") {
+      state.eventProgress = {};
+    }
+    delete state.eventProgress[targetId];
+
+    if (resetBranchUnlock && ev && ev.permanentUnlock && ev.permanentUnlock.id) {
+      if (state.unlockedBranches && typeof state.unlockedBranches === "object") {
+        delete state.unlockedBranches[ev.permanentUnlock.id];
+      }
+      if (state.activeMapRegion === ev.permanentUnlock.id) {
+        state.activeMapRegion = "farm";
+      }
+    }
+
+    if (ev) {
+      ensureSeasonalEventProgress(ev, getTodayKey());
+    }
+    saveGame(true);
+    notify("rebuild");
+    return { ok: true, eventId: targetId, resetBranchUnlock };
+  }
+
   function isBranchUnlocked(branchId) {
     return Boolean(state && state.unlockedBranches && state.unlockedBranches[branchId] === true);
   }
@@ -1871,6 +1900,7 @@ window.GameModules.register("core", (GM) => {
     upgradeSeasonalBakeryNode,
     collectSeasonalBakeryNode,
     isBranchUnlocked,
+    resetEventState,
     getMilestoneInfo,
     getLabCost,
     getHelperRecruitCount,
