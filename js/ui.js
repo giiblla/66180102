@@ -1722,10 +1722,118 @@ window.GameModules.register("ui", (GM) => {
       .replace(/'/g, "&#39;");
   }
 
+  let lbLastOpenSubmitAt = 0;
+  let lbRefreshCooldownUntil = 0;
+  let lbRefreshCooldownTimer = null;
+  let lbLoading = false;
+  const LB_OPEN_SUBMIT_INTERVAL_MS = 10000;
+  const LB_REFRESH_COOLDOWN_MS = 5000;
+
+  function updateLeaderboardRefreshBtn() {
+    const btn = $("lb-refresh-btn");
+    if (!btn) return;
+    const rem = Math.max(0, Math.ceil((lbRefreshCooldownUntil - Date.now()) / 1000));
+    btn.disabled = lbLoading || rem > 0;
+    const label = escapeHtml(i18n.t("lb_refresh"));
+    btn.innerHTML = lbLoading
+      ? `⏳ ${label}`
+      : (rem > 0 ? `🔄 ${label} (${rem})` : `🔄 ${label}`);
+  }
+
+  function startLeaderboardCooldown() {
+    lbRefreshCooldownUntil = Date.now() + LB_REFRESH_COOLDOWN_MS;
+    if (lbRefreshCooldownTimer) {
+      clearInterval(lbRefreshCooldownTimer);
+      lbRefreshCooldownTimer = null;
+    }
+    updateLeaderboardRefreshBtn();
+    lbRefreshCooldownTimer = setInterval(() => {
+      if (activeModal !== "leaderboard" || Date.now() >= lbRefreshCooldownUntil) {
+        clearInterval(lbRefreshCooldownTimer);
+        lbRefreshCooldownTimer = null;
+      }
+      updateLeaderboardRefreshBtn();
+    }, 500);
+  }
+
+  function loadLeaderboardData(opts = {}) {
+    if (activeModal !== "leaderboard") return;
+    const box = $("lb-content");
+    if (!box) return;
+    const s = core.state;
+    const shouldForceSubmit = Boolean(opts && opts.forceSubmit);
+    const shouldSubmitOnOpen = Boolean(opts && opts.submitOnOpen);
+    lbLoading = true;
+    box.innerHTML = `<div style="font-size:12px; color:var(--muted); padding:8px 0;">${i18n.t("lb_loading")}</div>`;
+    updateLeaderboardRefreshBtn();
+
+    let submitPromise = Promise.resolve();
+    if (core && typeof core.maybeSubmitScore === "function" && s && s.totalGoldenPaws > 0) {
+      if (shouldForceSubmit) {
+        lbLastOpenSubmitAt = Date.now();
+        submitPromise = Promise.resolve(core.maybeSubmitScore(true)).catch(() => {});
+      } else if (shouldSubmitOnOpen && Date.now() - lbLastOpenSubmitAt >= LB_OPEN_SUBMIT_INTERVAL_MS) {
+        lbLastOpenSubmitAt = Date.now();
+        submitPromise = Promise.resolve(core.maybeSubmitScore(true)).catch(() => {});
+      }
+    }
+
+    submitPromise.then(() => sdk.getLeaderboard()).then(res => {
+      lbLoading = false;
+      if (activeModal !== "leaderboard") return;
+      const curBox = $("lb-content");
+      if (!curBox) return;
+      updateLeaderboardRefreshBtn();
+      if (!res || !res.ok) {
+        const msg = res && res.reason === "offline" ? i18n.t("lb_offline") : i18n.t("lb_unavailable");
+        curBox.innerHTML = `<div style="margin-bottom:8px;">${msg}</div>
+          <div class="list-card"><strong>⭐ ${escapeHtml(i18n.t("lb_you"))}</strong><span>🐾 ${s.totalGoldenPaws}</span></div>
+          <button class="btn btn-sm lb-refresh-btn" id="lb-retry" type="button" style="margin-top:8px;">${i18n.t("lb_retry")}</button>`;
+        const retryBtn = $("lb-retry");
+        if (retryBtn) retryBtn.onclick = () => {
+          if (Date.now() < lbRefreshCooldownUntil || lbLoading) return;
+          startLeaderboardCooldown();
+          loadLeaderboardData({ forceSubmit: true });
+        };
+        return;
+      }
+      if (!res.entries || res.entries.length === 0) {
+        curBox.innerHTML = `<div>${i18n.t("lb_empty")}</div>`;
+        return;
+      }
+      curBox.innerHTML = res.entries.map(r => {
+        const name = escapeHtml(r.nickname || "Player");
+        const label = r.isMe ? `⭐ ${name} (${escapeHtml(i18n.t("lb_you"))})` : name;
+        const cls = r.isMe ? ' style="border-color:var(--accent,#0f766e);"' : "";
+        return `<div class="list-card"${cls}><strong>#${r.rank} ${label}</strong><span>🐾 ${r.score}</span></div>`;
+      }).join("");
+    }).catch(() => {
+      lbLoading = false;
+      if (activeModal !== "leaderboard") return;
+      const curBox = $("lb-content");
+      if (!curBox) return;
+      updateLeaderboardRefreshBtn();
+      curBox.innerHTML = `<div style="margin-bottom:8px;">${i18n.t("lb_unavailable")}</div>
+        <button class="btn btn-sm lb-refresh-btn" id="lb-retry" type="button">${i18n.t("lb_retry")}</button>`;
+      const retryBtn = $("lb-retry");
+      if (retryBtn) retryBtn.onclick = () => {
+        if (Date.now() < lbRefreshCooldownUntil || lbLoading) return;
+        startLeaderboardCooldown();
+        loadLeaderboardData({ forceSubmit: true });
+      };
+    });
+  }
+
   function openLeaderboard() {
     const s = core.state;
-    const head = `<div class="modal-cat-corner"><img src="assets/cat_farmer.png" alt="" /><span>${i18n.t("lb_top_cats")}</span></div>`;
     const canServer = sdk && typeof sdk.getLeaderboard === "function" && (typeof sdk.hasLeaderboardBackend !== "function" || sdk.hasLeaderboardBackend());
+    const refreshBtnHtml = canServer
+      ? `<button class="btn btn-sm lb-refresh-btn" id="lb-refresh-btn" type="button">🔄 ${escapeHtml(i18n.t("lb_refresh"))}</button>`
+      : "";
+    const head = `<div class="modal-cat-corner lb-head">
+      <div class="lb-head-left"><img src="assets/cat_farmer.png" alt="" /><span>${i18n.t("lb_top_cats")}</span></div>
+      ${refreshBtnHtml}
+    </div>`;
 
     if (!canServer) {
       openModal(i18n.t("lb_title"), `${head}
@@ -1739,38 +1847,17 @@ window.GameModules.register("ui", (GM) => {
       <div id="lb-content" style="font-size:12px; color:var(--muted); padding:8px 0;">${i18n.t("lb_loading")}</div>
     `, "leaderboard");
 
-    sdk.getLeaderboard().then(res => {
-      if (activeModal !== "leaderboard") return;
-      const box = $("lb-content");
-      if (!box) return;
-      if (!res || !res.ok) {
-        const msg = res && res.reason === "offline" ? i18n.t("lb_offline") : i18n.t("lb_unavailable");
-        box.innerHTML = `<div style="margin-bottom:8px;">${msg}</div>
-          <div class="list-card"><strong>⭐ ${escapeHtml(i18n.t("lb_you"))}</strong><span>🐾 ${s.totalGoldenPaws}</span></div>
-          <button class="btn btn-sm" id="lb-retry" type="button" style="margin-top:8px;">${i18n.t("lb_retry")}</button>`;
-        const retryBtn = $("lb-retry");
-        if (retryBtn) retryBtn.onclick = openLeaderboard;
-        return;
-      }
-      if (!res.entries || res.entries.length === 0) {
-        box.innerHTML = `<div>${i18n.t("lb_empty")}</div>`;
-        return;
-      }
-      box.innerHTML = res.entries.map(r => {
-        const name = escapeHtml(r.nickname || "Player");
-        const label = r.isMe ? `⭐ ${name} (${escapeHtml(i18n.t("lb_you"))})` : name;
-        const cls = r.isMe ? ' style="border-color:var(--accent,#0f766e);"' : "";
-        return `<div class="list-card"${cls}><strong>#${r.rank} ${label}</strong><span>🐾 ${r.score}</span></div>`;
-      }).join("");
-    }).catch(() => {
-      if (activeModal !== "leaderboard") return;
-      const box = $("lb-content");
-      if (!box) return;
-      box.innerHTML = `<div style="margin-bottom:8px;">${i18n.t("lb_unavailable")}</div>
-        <button class="btn btn-sm" id="lb-retry" type="button">${i18n.t("lb_retry")}</button>`;
-      const retryBtn = $("lb-retry");
-      if (retryBtn) retryBtn.onclick = openLeaderboard;
-    });
+    const refBtn = $("lb-refresh-btn");
+    if (refBtn) {
+      refBtn.onclick = () => {
+        if (Date.now() < lbRefreshCooldownUntil || lbLoading) return;
+        startLeaderboardCooldown();
+        loadLeaderboardData({ forceSubmit: true });
+      };
+      updateLeaderboardRefreshBtn();
+    }
+
+    loadLeaderboardData({ submitOnOpen: true });
   }
 
   function openSettings() {
@@ -1965,6 +2052,10 @@ window.GameModules.register("ui", (GM) => {
       } else if (type === "rebuild" || type === "event") {
         updateHeader();
         if (activeTab === "map" || type === "rebuild") renderViewport();
+      } else if (type === "leaderboard_refresh") {
+        if (activeModal === "leaderboard" && !lbLoading) {
+          loadLeaderboardData({ submitOnOpen: false, forceSubmit: false });
+        }
       } else if (type === "toast") {
         showToast(payload);
       } else if (type === "offline") {

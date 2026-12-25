@@ -2273,3 +2273,41 @@ body::before {
     transform: translate(-50%, -50%);
   }
 }
+
+/* Leaderboard refresh header */
+.lb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lb-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lb-refresh-btn {
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1.5px solid #c29558;
+  background: linear-gradient(180deg, #fffdf7 0%, #f5e6c8 100%);
+  color: #4a3518;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(74, 53, 24, 0.14);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, filter 0.12s ease, opacity 0.12s ease;
+}
+.lb-refresh-btn:hover:not(:disabled) {
+  filter: brightness(1.03);
+}
+.lb-refresh-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.lb-refresh-btn:disabled {
+  opacity: 0.58;
+  cursor: default;
+}

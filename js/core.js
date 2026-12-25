@@ -9,19 +9,62 @@ window.GameModules.register("core", (GM) => {
   let state = null;
   let cloudLocked = false;
   let lastScoreSubmitAt = 0;
+  let scoreSubmitTimer = null;
+  let scoreSubmitInFlight = null;
+  let hourlyLeaderboardTimer = null;
   const SCORE_THROTTLE_MS = 30000;
+  const LEADERBOARD_HOURLY_MS = 60 * 60 * 1000;
 
   function maybeSubmitScore(force = false) {
-    if (!sdk || !state) return;
+    if (!sdk || !state) return Promise.resolve({ ok: false, reason: "unavailable" });
     const fn = typeof sdk.submitScore === "function" ? sdk.submitScore : (typeof sdk.submitScores === "function" ? sdk.submitScores : null);
-    if (!fn) return;
+    if (!fn) return Promise.resolve({ ok: false, reason: "unavailable" });
     const now = Date.now();
-    if (!force && now - lastScoreSubmitAt < SCORE_THROTTLE_MS) return;
-    lastScoreSubmitAt = now;
+    const elapsed = now - lastScoreSubmitAt;
+    if (!force && lastScoreSubmitAt > 0 && elapsed < SCORE_THROTTLE_MS) {
+      if (!scoreSubmitTimer) {
+        const waitMs = Math.max(0, SCORE_THROTTLE_MS - elapsed);
+        scoreSubmitTimer = setTimeout(() => {
+          scoreSubmitTimer = null;
+          maybeSubmitScore(false);
+        }, waitMs);
+      }
+      return Promise.resolve({ ok: false, reason: "throttled" });
+    }
+    if (scoreSubmitTimer) {
+      if (typeof clearTimeout === "function") clearTimeout(scoreSubmitTimer);
+      scoreSubmitTimer = null;
+    }
+    if (scoreSubmitInFlight) return scoreSubmitInFlight;
+    let rawRes;
     try {
-      const res = fn(state.totalGoldenPaws, state.totalEarned, force);
-      if (res && typeof res.catch === "function") res.catch(() => {});
-    } catch (_) {}
+      rawRes = fn(state.totalGoldenPaws, state.totalEarned, force);
+    } catch (err) {
+      if (GM.isDebug && GM.log) {
+        GM.log("WARN", `submitScore error: ${err && err.message ? err.message : String(err)}`);
+      }
+      return Promise.resolve({ ok: false, reason: "network" });
+    }
+    const p = Promise.resolve(rawRes)
+      .then((res) => {
+        if (res && res.ok === true) {
+          lastScoreSubmitAt = Date.now();
+        } else if (GM.isDebug && GM.log) {
+          GM.log("WARN", `submitScore failed: ${(res && res.reason) || "unknown"}`);
+        }
+        return res || { ok: false, reason: "unknown" };
+      })
+      .catch((err) => {
+        if (GM.isDebug && GM.log) {
+          GM.log("WARN", `submitScore error: ${err && err.message ? err.message : String(err)}`);
+        }
+        return { ok: false, reason: "network" };
+      })
+      .finally(() => {
+        scoreSubmitInFlight = null;
+      });
+    scoreSubmitInFlight = p;
+    return p;
   }
   let pausedReasons = new Set();
   let lastTickTime = Date.now();
@@ -1864,6 +1907,23 @@ window.GameModules.register("core", (GM) => {
     setInterval(() => { if (Date.now() - lastTickTime >= 220) step(); }, 250);
     setInterval(() => saveGame(false), 5000);
 
+    if (state && state.totalGoldenPaws > 0) {
+      maybeSubmitScore(false);
+    }
+    if (!hourlyLeaderboardTimer) {
+      hourlyLeaderboardTimer = setInterval(() => {
+        if (!state) return;
+        const isTg = sdk && typeof sdk.getPlatform === "function" && sdk.getPlatform() === "telegram";
+        if (isTg && state.totalGoldenPaws > 0) {
+          Promise.resolve(maybeSubmitScore(true)).finally(() => {
+            notify("leaderboard_refresh");
+          });
+        } else if (isTg) {
+          notify("leaderboard_refresh");
+        }
+      }, LEADERBOARD_HOURLY_MS);
+    }
+
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         setPaused(true, "hidden");
@@ -1890,6 +1950,8 @@ window.GameModules.register("core", (GM) => {
     grantPurchase,
     applyGrants,
     syncGrants,
+    maybeSubmitScore,
+    getLastScoreSubmitAt: () => lastScoreSubmitAt,
     setPaused,
     playSfx,
     getRotatingEvent,

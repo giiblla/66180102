@@ -57,7 +57,7 @@ function createCore({ now = 1_800_000_000_000, save = null } = {}) {
   };
   const core = factories.core(GM);
   core.boot();
-  return { core, data, clock: { get value() { return clock; }, set value(v) { clock = v; } }, cloudCalls, scoreCalls, storage };
+  return { core, data, sdkStub, clock: { get value() { return clock; }, set value(v) { clock = v; } }, cloudCalls, scoreCalls, storage };
 }
 
 test("milestone info reports MAX after the last milestone", () => {
@@ -479,4 +479,42 @@ test("processReferral increments referralEarnedPaws and migrateState preserves c
   const mig = core.migrateState({ version: 8, referralCount: 4, referralEarnedPaws: 12 });
   assert.equal(mig.referralCount, 4);
   assert.equal(mig.referralEarnedPaws, 12);
+});
+
+test("maybeSubmitScore updates lastScoreSubmitAt only on success and throttles without dropping", async () => {
+  const { core, sdkStub } = createCore();
+  core.state.totalGoldenPaws = 5;
+  const origSubmit = sdkStub.submitScores;
+  let calls = 0;
+  let shouldSucceed = false;
+  sdkStub.submitScores = async () => {
+    calls++;
+    return shouldSucceed ? { ok: true } : { ok: false, reason: "network" };
+  };
+  try {
+    const r1 = await core.maybeSubmitScore(false);
+    assert.equal(r1.ok, false);
+    assert.equal(core.getLastScoreSubmitAt(), 0);
+    assert.equal(calls, 1);
+
+    // Because first failed, retry immediately succeeds without waiting 30s
+    shouldSucceed = true;
+    const r2 = await core.maybeSubmitScore(false);
+    assert.equal(r2.ok, true);
+    assert.ok(core.getLastScoreSubmitAt() > 0);
+    assert.equal(calls, 2);
+
+    // Inside 30s window, non-forced call is throttled (queued)
+    const r3 = await core.maybeSubmitScore(false);
+    assert.equal(r3.ok, false);
+    assert.equal(r3.reason, "throttled");
+    assert.equal(calls, 2);
+
+    // Forced call bypasses throttle and clears pending timer
+    const r4 = await core.maybeSubmitScore(true);
+    assert.equal(r4.ok, true);
+    assert.equal(calls, 3);
+  } finally {
+    sdkStub.submitScores = origSubmit;
+  }
 });
