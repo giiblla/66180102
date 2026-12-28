@@ -3022,3 +3022,22 @@ body::before {
  @keyframes knead {25%,60%{transform:translateY(4%) scaleY(.88)}45%,80%{transform:translateY(-4%)}}
  @keyframes whisk {30%{transform:translateX(7%) rotate(9deg)}70%{transform:translateX(-7%) rotate(-9deg)}}
 }
+
+/* Cozy map polish */
+#status-strip{gap:6px;padding:4px 8px;background:linear-gradient(180deg,#fff8eacc,#f1dfc7cc);border-top:1px solid #d5ad7b66;border-bottom:1px solid #b9855a66;box-shadow:0 2px 8px #6b412822;scroll-snap-type:x proximity}
+#status-strip>*{scroll-snap-align:start;border-radius:12px!important;min-height:30px;padding:5px 10px!important;font-size:12px!important;box-shadow:0 2px 4px #5b38251c!important}
+#status-strip .seasonal-event-chip{background:#286f5b!important;color:#fff8e8!important;border-color:#1d5848!important}
+#status-strip .seasonal-event-chip-yard{background:#f5e1ad!important;color:#694329!important;border-color:#c99559!important}
+#status-strip .status-chip:not(.seasonal-event-chip):not(.seasonal-event-chip-yard){background:#fffaf0;color:#6b4631;border-color:#d6ad7b}
+#village .plot{transition:filter .2s ease,transform .2s ease}
+#village .plot:hover{filter:brightness(1.04) saturate(1.06)}
+#village .plot:focus-within{filter:drop-shadow(0 0 0.35rem #fff1a8)}
+#village .plot.unbuilt .sign{background:linear-gradient(#f5eee1,#d9d0c0);color:#745d4b;border-color:#a9957e;box-shadow:0 2px 0 #79675466}
+#village .plot.can-unlock .sign{background:linear-gradient(#fff7bf,#e7f2a9);border-color:#9c9b4a;box-shadow:0 2px 0 #777b3b66}
+#village .sign{width:88%;margin:-2% auto 0;padding:4px 7px;border-width:1px;border-radius:10px;font-size:clamp(9px,2.4cqw,14px);box-shadow:0 2px 0 #74422d55,0 3px 8px #51321b20;transform:none}
+#village .sign b{font-weight:900;text-shadow:0 1px #fff9}
+#village .sign small{font-size:.78em;color:#76533a}
+#village .sign i{height:3px;margin-top:3px;background:#76533a33}
+#village .sign em{background:linear-gradient(90deg,#4a9b69,#b8dc70)}
+@media (max-width:560px){#status-strip>*{font-size:11px!important;padding-inline:8px!important}#village .sign{font-size:clamp(8px,2.7cqw,12px);padding:3px 5px}}
+@media (prefers-reduced-motion:reduce){#village .plot{transition:none}}
