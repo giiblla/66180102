@@ -412,7 +412,7 @@ window.GameModules.register("sdk", (GM) => {
       if (typeof onClose === "function") onClose();
     };
 
-    if (core && core.state && (core.state.noAds || core.state.popupAdsOff)) {
+    if (core && core.state && core.state.noAds) {
       if (typeof onReward === "function") onReward();
       if (typeof onClose === "function") onClose();
       return;
@@ -484,7 +484,7 @@ window.GameModules.register("sdk", (GM) => {
 
   function showInterstitial(onClose) {
     const core = GM.get("core");
-    if (core && core.state && core.state.noAds) {
+    if (core && core.state && (core.state.noAds || core.state.popupAdsOff)) {
       if (typeof onClose === "function") onClose();
       return;
     }
