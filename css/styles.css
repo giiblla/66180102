@@ -3034,14 +3034,14 @@ body::before {
 #village .plot:focus-within{filter:drop-shadow(0 0 0.35rem #fff1a8)}
 #village .plot.unbuilt .sign{background:linear-gradient(#f5eee1,#d9d0c0);color:#745d4b;border-color:#a9957e;box-shadow:0 2px 0 #79675466}
 #village .plot.can-unlock .sign{background:linear-gradient(#fff7bf,#e7f2a9);border-color:#9c9b4a;box-shadow:0 2px 0 #777b3b66}
-#village .sign{width:72%;margin:-1% auto 0;padding:3px 7px;border:1.5px solid #6b472b;border-radius:5px;background:linear-gradient(180deg,#c59a68,#a87849);box-shadow:0 2px 0 #4b2d1b,0 4px 7px #51321b26;color:#fff4d8;font-size:clamp(8px,2.05cqw,12px);line-height:1.05;transform:rotate(-.6deg);z-index:3}
+#village .sign{width:64%;margin:-2% auto 0;padding:2px 4px;border:1px solid #6b472b;border-radius:5px;background:linear-gradient(180deg,#c59a68,#a87849);box-shadow:0 2px 0 #4b2d1b,0 4px 7px #51321b26;color:#fff4d8;font-size:clamp(7px,1.65cqw,10px);line-height:1.05;transform:rotate(-.4deg);z-index:3}
 #village .sign b{font-weight:800;text-shadow:0 1px #4b2d1b;letter-spacing:.015em}
 #village .sign small{font-size:.7em;color:#ffe8bd;opacity:.9}
 #village .sign i{height:2px;margin-top:2px;background:#6c482e88}
 #village .sign em{background:#e8c66c}
-#village .sign-product{display:grid;place-items:center;width:clamp(28px,7.2cqw,46px);height:clamp(28px,7.2cqw,46px);margin:-13% auto 2px;position:relative;z-index:1;border:1px solid #6f4329;background:radial-gradient(circle at 34% 26%,#fff8df 0 18%,#f2d5a0 58%,#d1a66d 100%);border-radius:50%;box-shadow:0 2px 0 #5e3826,0 3px 7px #51321b2e,inset 0 0 0 2px #fff0c47a,inset 0 -3px 5px #9a653544;overflow:hidden}
+#village .sign-product{display:grid;place-items:center;width:clamp(24px,5.6cqw,36px);height:clamp(24px,5.6cqw,36px);margin:-9% auto 1px;position:relative;z-index:1;border:1px solid #6f4329;background:radial-gradient(circle at 34% 26%,#fff8df 0 18%,#f2d5a0 58%,#d1a66d 100%);border-radius:50%;box-shadow:0 2px 0 #5e3826,0 3px 7px #51321b2e,inset 0 0 0 2px #fff0c47a,inset 0 -3px 5px #9a653544;overflow:hidden}
 #village .sign-product::after{content:"";position:absolute;inset:4px;border:1px solid #fff0c47a;border-radius:50%;pointer-events:none}
-#village .sign-product .product{width:76%;height:76%;filter:drop-shadow(0 1px 1px #4b2d1b45);position:relative;z-index:1}
+#village .sign-product .product{width:80%;height:80%;filter:sepia(.16) saturate(.82) contrast(.96) drop-shadow(0 1px 1px #4b2d1b45);position:relative;z-index:1}
 #village .plot:nth-child(even) .sign-product{background:radial-gradient(circle at 34% 26%,#fff9e8 0 18%,#f0d7b2 58%,#c99668 100%)}
 #village .sign-lock{display:block;font-size:clamp(11px,3cqw,18px);line-height:1;margin:-5% auto 2px}
 #village .plot:nth-child(even) .sign{transform:rotate(.6deg)}
@@ -3049,4 +3049,5 @@ body::before {
 #village .plot.is-working .sign{opacity:1}
 @media (max-width:560px){#status-strip>*{font-size:11px!important;padding-inline:8px!important}#village .sign{font-size:clamp(8px,2.7cqw,12px);padding:3px 5px}}
 @media (prefers-reduced-motion:reduce){#village .plot{transition:none}}
+
 
