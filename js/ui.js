@@ -335,7 +335,11 @@ window.GameModules.register("ui", (GM) => {
     const theme = themed(z) ? core.state.theme : 'classic';
     return 'assets/fresh/' + theme + '_' + z.id + '.webp';
   };
-  const product = z => '<img class="product" alt="" src="' + art(z) + '">';
+  const handmadeArt = z => {
+    const theme = themed(z) ? core.state.theme : 'classic';
+    return 'assets/fresh/handmade_' + theme + '_' + z.id + '.webp';
+  };
+  const product = z => '<img class="product" alt="" src="' + handmadeArt(z) + '">';
   const signProduct = z => {
     const theme = themed(z) ? core.state.theme : 'classic';
     return '<img class="product" alt="" src="assets/fresh/handmade_' + theme + '_' + z.id + '.webp">';

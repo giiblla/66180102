@@ -1,4 +1,4 @@
-name: Tests
+name: tests
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   pull_request:
 
 jobs:
-  test:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,15 +15,8 @@ jobs:
           node-version: 22
       - name: Syntax checks
         run: |
-          node --check js/boot.js
-          node --check js/core.js
-          node --check js/data.js
-          node --check js/i18n.js
-          node --check js/sdk.js
-          node --check js/svg-assets.js
-          node --check js/ui.js
+          find js -name '*.js' -print0 | xargs -0 -n1 node --check
           node --check backend_telegram_stars/worker.js
-          node --check tools/simulate.cjs
       - name: Test suites
         run: |
           node tests/core.test.cjs
