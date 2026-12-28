@@ -621,6 +621,8 @@ window.GameModules.register("core", (GM) => {
         state.goldenPaws += amount; state.totalGoldenPaws += amount; applied++;
       } else if (grant.kind === "channel") {
         state.crystals += amount; applied++;
+      } else if (grant.kind === "quiet") {
+        state.popupAdsOff = true; applied++;
       }
       if (grant.kind && grant.kind.startsWith("coat_") && Object.hasOwn(coats, grant.kind.slice(5))) {
         const coat = grant.kind.slice(5); if (!state.coats.includes(coat)) state.coats.push(coat); applied++;
@@ -1369,7 +1371,7 @@ window.GameModules.register("core", (GM) => {
   }
 
   function canShowInterstitial() {
-    if (!state || state.noAds) return false;
+    if (!state || state.noAds || state.popupAdsOff) return false;
     if ((state.prestigeCount || 0) >= 1) return true;
     let unlocked = 0;
     for (const z of data.ZONES) {
