@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 104" stroke="#472b34" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+<defs><linearGradient id="fur" x2="0" y2="1"><stop stop-color="#658fac"/><stop offset="1" stop-color="#293660"/></linearGradient></defs>
+<style>@media(prefers-reduced-motion:no-preference){.walk .leg{animation:step .48s ease-in-out infinite alternate}.walk .other{animation-delay:-.48s}.tail{animation:wag 1.6s ease-in-out infinite alternate;transform-origin:63px 80px}.eyes{transform-origin:45px 47px;animation:blink 4s infinite}.walk .head{animation:bob .48s ease-in-out infinite}.work .paw{animation:stir .6s ease-in-out infinite alternate}}@keyframes step{to{transform:translate(6px,-5px) rotate(5deg);transform-origin:center}}@keyframes wag{to{transform:rotate(15deg)}}@keyframes blink{0%,44%,49%,100%{transform:scaleY(1)}46%{transform:scaleY(.08)}}@keyframes bob{50%{transform:translateY(-3px)}}@keyframes stir{to{transform:translate(-5px,5px)}}</style>
+<g class="work"><g class="tail" fill="none"><path d="M60 85Q94 92 87 61" stroke-width="16"/><path d="M60 85Q94 92 87 61" stroke="#658fac" stroke-width="10"/><path d="M86 76L87 72M87 61L87 63" stroke="#293660" stroke-width="10"/></g>
+<ellipse class="leg" cx="33" cy="93" rx="11" ry="7" fill="#fff1dc"/><ellipse class="leg other" cx="58" cy="93" rx="11" ry="7" fill="#fff1dc"/>
+<path fill="#224e85" d="M24 60Q13 83 23 90Q44 98 68 89Q76 74 61 57Z"/><path fill="#ffdc86" d="M25 67L45 80 66 67 65 61 24 62Z"/>
+<g class="head"><path fill="url(#fur)" d="M11 41Q6 24 13 10Q19 8 33 23Q44 20 54 23Q69 7 74 12Q79 23 75 40C92 79 -3 80 11 41Z"/>
+<path stroke="none" fill="#f18d86" d="M16 18L27 27 15 34ZM69 18L59 27 71 34Z"/>
+<path stroke="none" fill="#293660" d="M33 24L38 35 39 23 44 22 47 36 51 23 57 25 51 36 38 36Z M11 42L22 46 10 47M77 42L67 46 77 48"/>
+<path fill="#fff1d9" stroke="none" d="M15 54Q31 54 43 45Q57 54 73 54C64 73 25 73 15 54Z"/>
+<g class="eyes"><ellipse cx="29" cy="46" rx="5.1" ry="7.6" fill="#362638"/><circle cx="28" cy="43" r="2.6" fill="white" stroke="none"/><ellipse cx="58" cy="46" rx="5.1" ry="7.6" fill="#362638"/><circle cx="57" cy="43" r="2.6" fill="white" stroke="none"/></g>
+<path stroke="#f18a7d" stroke-width="5" d="M18 53L22 53M65 53L69 53"/><path fill="#ba5759" d="M40 52L47 52 44 55Z"/><path fill="none" stroke-width="2" d="M37 57Q41 61 44 55Q48 61 51 57M16 55L4 53M16 59L5 61M71 55L83 52M71 59L83 61"/><path fill="#ffda72" d="M20 24L16 8 34 18 42 3 52 18 69 9 64 25Q40 34 20 24Z"/><path fill="#447de7" d="M42 13L49 21 42 29 35 21Z"/></g>
+<circle cx="44" cy="73" r="5" fill="#ffcd49"/><path class="paw" fill="#ffedd7" d="M17 76Q21 65 32 73Q39 83 27 85Q14 86 17 76Z"/><ellipse cx="61" cy="79" rx="9" ry="7" fill="#fff1dc"/></g></svg>

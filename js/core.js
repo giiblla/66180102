@@ -188,6 +188,14 @@ window.GameModules.register("core", (GM) => {
       if (raw.autoSell && typeof raw.autoSell[z.id] === "boolean") s.autoSell[z.id] = raw.autoSell[z.id];
       if (raw.craftedCounts && Number.isFinite(raw.craftedCounts[z.id])) s.craftedCounts[z.id] = Math.max(0, Math.floor(raw.craftedCounts[z.id]));
     }
+    // Legacy farms already paid for the downstream kitchens.
+    if (raw.zones && !raw.zones.tomato) {
+      const supply = ids => ids.forEach(id => {
+        if (!raw.zones[id]) Object.assign(s.zones[id], {unlocked:true,level:1});
+      });
+      if (s.zones.pizza.unlocked) supply(['tomato','herb','flour','egg','sauce','dough']);
+      if (s.zones.ramen.unlocked) supply(['tomato','herb','flour','egg','veggie','pasta']);
+    }
     if (raw.tech && typeof raw.tech === "object") {
       for (const tDef of data.TECHS) {
         const v = Number(raw.tech[tDef.id]);
@@ -1017,6 +1025,8 @@ window.GameModules.register("core", (GM) => {
     if (state.stats.totalCrafted === amount) trackEvent("first_craft", { zone: z.id });
   }
 
+  // Rotate a kitchen to the end of the line after it receives supplies.
+  const kitchenQueue = data.ZONES.slice();
   function tickSimulation(dt) {
     if (!state || pausedReasons.size > 0) return;
 
@@ -1031,13 +1041,22 @@ window.GameModules.register("core", (GM) => {
       }
     }
 
-    for (const z of data.ZONES) {
+    const reserved = {};
+    for (const z of kitchenQueue.slice()) {
       const zs = state.zones[z.id];
       if (!zs.unlocked) continue;
       if (zs.progress === 0 && !zs.isWorking) {
         if (Object.keys(recipeFor(z)).length > 0) {
-          if (!hasReq(recipeFor(z))) continue;
-          consumeReq(recipeFor(z));
+          const req = recipeFor(z);
+          const ingredients = Object.entries(req);
+          if (ingredients.some(([key]) => !state.zones[key].unlocked && !state.stock[key])) continue;
+          if (ingredients.some(([key,n]) => state.stock[key] < n+(reserved[key]||0))) {
+            for (const [key,n] of ingredients) if (n>1 && state.stock[key]<n) reserved[key]=n;
+            continue;
+          }
+          consumeReq(req);
+          kitchenQueue.splice(kitchenQueue.indexOf(z),1);
+          kitchenQueue.push(z);
           notify('delivery', z);
         }
         zs.isWorking = true;
@@ -1590,16 +1609,18 @@ window.GameModules.register("core", (GM) => {
   }
 
   const recipes = {
-    aurora: { cheese:{fish:1,milk:1}, bun:{wheat:2,fish:1}, sushi:{nori:1,rice:1,milk:1},
+    aurora: { flour:{}, sauce:{tomato:1,milk:1}, dough:{flour:1,egg:1,sugar:1},
+      veggie:{rice:1,tomato:1}, pasta:{egg:1,herb:1,fish:1}, pie:{dough:1,sauce:1,pasta:1}, cheese:{fish:1,milk:1}, bun:{wheat:2,fish:1}, sushi:{nori:1,rice:1,milk:1},
       pizza:{bun:1,cheese:1,rice:2}, ramen:{sushi:1,cheese:2}, cake:{pizza:1,ramen:1,wheat:2} },
-    cherry: { cheese:{milk:1,wheat:1}, bun:{wheat:2,cheese:1}, sushi:{fish:1,rice:1,milk:1},
-      pizza:{milk:2,cheese:1,nori:1}, ramen:{sushi:1,nori:2}, cake:{bun:1,pizza:1,rice:2} }
+    cherry: { flour:{}, sauce:{nori:1,sugar:1}, dough:{rice:1,flour:1},
+      veggie:{dough:1,herb:1}, pasta:{egg:1,sugar:1}, pie:{tomato:1,pasta:1,sauce:1}, cheese:{milk:1,wheat:1}, bun:{wheat:2,cheese:1}, sushi:{fish:1,rice:1,milk:1},
+      pizza:{milk:1,cheese:1,nori:1}, ramen:{sushi:1,nori:2}, cake:{bun:1,pizza:1,rice:2} }
   };
   function recipeFor(z) { return recipes[state.theme]?.[z.id] || z.req; }
   function zoneName(id) {
     return i18n.t((recipes[state.theme] && data.ZONES.some(z => z.id === id && z.region === 'farm') ? 'fresh_' + state.theme + '_' : 'zones.') + id);
   }
-  const coats = {ginger:0, scout:4, baker:6, wizard:8};
+  const coats = {ginger:0, scout:4, baker:6, wizard:8, luna:12, blossom:12};
   function selectCoat(id) {
     if (!Object.hasOwn(coats,id)) return false;
     if (!state.coats.includes(id)) {

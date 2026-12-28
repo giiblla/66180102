@@ -374,4 +374,39 @@ test('Map bonus requires completed ad and blocks concurrent spends', () => {
   assert.equal(core.state.bonusPasses,1);
 });
 
+test('All themed kitchens have reachable inputs and complete at least one batch in 20 minutes', () => {
+  for(const theme of ['classic','aurora','cherry']) {
+    const {core,ctx,data}=loadGame();
+    let now=Date.now();
+    ctx.Date=class extends Date { static now(){return now;} };
+    const s=core.state;
+    s.theme=theme;
+    const seen=new Set();
+    for (const z of data.ZONES) {
+      assert.ok(!seen.has(z.id));
+      for(const id of Object.keys(core.recipeFor(z))) assert.ok(seen.has(id),theme+' '+z.id+' <- '+id);
+      seen.add(z.id);
+      Object.assign(s.zones[z.id], {unlocked:true,level:1});
+      const skin=z.region==='farm'?theme:'classic';
+      for(const file of ['fresh/'+skin+'_'+z.id,'village/'+(z.region==='farm'?theme:'island')+'_'+z.id])
+        assert.ok(fs.existsSync(path.join(__dirname,'../assets/'+file+'.webp')),file);
+    }
+    assert.equal(data.ZONES.filter(z=>z.region==='farm').length,21);
+    for(let i=0;i<2400;i++){now+=500;ctx.frame();}
+    for(const id of seen) assert.ok(s.craftedCounts[id]>0,theme+' '+id);
+  }
+});
+
+test('Returning pizza and ramen kitchens get missing suppliers once',()=>{
+  const {core,data}=loadGame();
+  const old=JSON.parse(JSON.stringify(core.state));
+  for(const id of ['tomato','herb','flour','egg','sauce','dough','pasta','veggie'])delete old.zones[id];
+  old.zones.pizza.unlocked=old.zones.ramen.unlocked=true;
+  const next=core.migrateState(old);
+  for(const id of ['dough','sauce','herb','veggie','pasta'])assert.ok(next.zones[id].unlocked);
+  assert.equal(core.recipeFor(data.getZone('pizza')).fish,undefined);
+  next.zones.dough.level=7;
+  assert.equal(core.migrateState(next).zones.dough.level,7);
+});
+
 console.log(`\nEvents tests: ${passed} pass, 0 fail`);

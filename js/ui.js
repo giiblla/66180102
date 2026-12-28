@@ -333,8 +333,9 @@ window.GameModules.register("ui", (GM) => {
   const themed = z => z.region === 'farm' && core.state.theme !== 'classic';
   const art = z => 'assets/fresh/' + (themed(z) ? core.state.theme : 'classic') + '_' + z.id + '.webp';
   const product = z => '<img class="product" alt="" src="' + art(z) + '">';
-  const plots = [[108,124],[345,171],[90,298],[320,337],[111,461],[351,505],[92,638],[319,685],[109,814],[347,857],[106,1002],[113,129],[334,176],[92,308],[323,354],[112,480],[343,533]];
-  const coatImage = id => `assets/village/${id}.svg`;
+  const plots = [[105,124],[336,169],[91,301],[322,346],[105,478],[336,523],[91,655],[322,700],[105,832],[336,877],[91,1009],[322,1054],[105,1186],[336,1231],[91,1363],[322,1408],[105,1540],[336,1585],[91,1717],[322,1762],[105,1894],[113,129],[334,176],[92,308],[323,354],[112,480],[343,533]];
+  const farmSize = () => data.ZONES.filter(z=>z.region === "farm").length;
+  const coatImage = id => `assets/village/${id}_work.svg`;
   function deliver(z) {
     const town = $('village');
     const target = $('map-location-' + z.id);
@@ -348,7 +349,7 @@ window.GameModules.register("ui", (GM) => {
     const source = $('map-location-' + item.id);
     const start = source ? Number(source.dataset.plot) : -1;
     const end = Number(target.dataset.plot);
-    const offset = z.region === 'island' ? 11 : 0;
+    const offset = z.region === 'island' ? farmSize() : 0;
     const door = i => {
       const [x,y] = plots[offset+i];
       return [x+(x<220?30:-30),y-7];
@@ -359,7 +360,7 @@ window.GameModules.register("ui", (GM) => {
     const runner = document.createElement('span');
     runner.className = 'porter';
     runner.setAttribute('aria-hidden','true');
-    runner.innerHTML = `<img alt="" src="${coatImage(core.state.coat)}">`+product(item);
+    runner.innerHTML = `<img alt="" src="${coatImage(core.state.coat).replace('_work','_walk')}">`+product(item);
     town.appendChild(runner);
     const lengths = [0];
     for(let i=1;i<points.length;i++) lengths.push(lengths[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));
@@ -367,26 +368,38 @@ window.GameModules.register("ui", (GM) => {
     const walk = runner.animate(points.map(([x,y],i)=>({
       offset:lengths[i]/length, left:x/4.4+'%', top:y*100/Number(town.dataset.height)+'%'
     })),{duration:Math.min(8500,length*12),easing:'linear'});
-    walk.onfinish = walk.oncancel = () => runner.remove();
+    walk.oncancel = () => runner.remove();
+    walk.onfinish = () => {
+      if (target.isConnected) {
+        const cargo = runner.querySelector('.product');
+        target.appendChild(cargo);
+        cargo.classList.add('handoff');
+        const drop = cargo.animate([{transform:'translateY(0)'},{transform:'translateY(-28px) scale(1.3)'},{transform:'translateY(-15px) scale(.5)',opacity:0}],550);
+        drop.oncancel = drop.onfinish = () => cargo.remove();
+      }
+      runner.remove();
+    };
   }
 
   function renderVillage(vp,list,island) {
     const s = core.state;
     const theme = island ? 'island' : s.theme;
-    const h = island ? 648 : 1120;
+    const h = island ? 648 : 2024;
     const town = document.createElement('section');
     town.id = 'village';
     town.dataset.height = h;
+    town.dataset.coat = s.coat;
     town.style.aspectRatio = '440 / '+h;
-    town.style.backgroundImage = 'url(assets/village/'+theme+'.webp)';
+    town.style.backgroundImage = 'url(assets/village/'+theme+(island?'':'_valley')+'.webp)';
     town.setAttribute('aria-label',i18n.t(island?'region_island':'region_farm'));
     list.forEach((z,i)=>{
-      const [x,y] = plots[i+(island?11:0)];
+      const [x,y] = plots[i+(island?farmSize():0)];
       const zs = s.zones[z.id];
       const plot = document.createElement('div');
       plot.id = 'map-location-'+z.id;
       plot.className = 'plot'+(zs.unlocked?'':' unbuilt');
       plot.dataset.plot = i;
+      plot.dataset.job = z.tier;
       plot.style.left = x/4.4+'%';
       plot.style.top = (y-120)*100/h+'%';
       plot.innerHTML = `<button class="premises" type="button">
@@ -533,7 +546,7 @@ window.GameModules.register("ui", (GM) => {
         <strong>${product(z)} ${escapeHtml(core.zoneName(z.id))}</strong>
         <span class="badge">${i18n.t("lvl")} ${zs.level} / ${ms.maxed ? "MAX" : ms.next}</span>
       </div>
-      <div class="scene-stage" id="z-stage">${themed(z) ? `<div class="art-stage-contain" style="background-image:url(${'assets/village/'+core.state.theme+'_'+z.id+'_scene.webp'})"><span class="art-stage-badge">${i18n.t("tap_boost")}</span><div class="stage-cat-pip" id="sc-worker-cat"><img class="friend" src="${coatImage(core.state.coat)}" alt=""></div></div>` : z.id === "wheat"
+      <div class="scene-stage" id="z-stage">${(themed(z) || z.region === "farm" && z.id !== "wheat" && !FARM_ART_ZONES.has(z.id)) ? `<div class="art-stage-contain" style="background-image:url(${'assets/village/'+core.state.theme+'_'+z.id+'_scene.webp'})"><span class="art-stage-badge">${i18n.t("tap_boost")}</span><div class="stage-cat-pip" id="sc-worker-cat"><img class="friend" src="${coatImage(core.state.coat)}" alt=""></div></div>` : z.id === "wheat"
         ? `<div class="art-stage-contain" style="background-image:url('assets/wheat_field_bg.webp')"><span class="art-stage-badge">✨ ${i18n.t("tap_boost")}</span><div class="stage-cat-pip" id="sc-worker-cat"><video src="${getCatVideoForZone(z.id)}" autoplay loop muted playsinline></video></div></div>`
         : FARM_ART_ZONES.has(z.id)
         ? `<div class="art-stage-framed"><div class="art-stage-blur" style="background-image:url('assets/zone_${z.id}.webp')"></div><img class="art-stage-fg" src="assets/zone_${z.id}.webp" alt="" /><span class="art-stage-badge">✨ ${i18n.t("tap_boost")}</span><div class="stage-cat-pip" id="sc-worker-cat"><video src="${getCatVideoForZone(z.id)}" autoplay loop muted playsinline></video></div></div>`

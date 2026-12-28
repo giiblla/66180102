@@ -1,18 +1,25 @@
 window.GameModules.register("data", () => {
   const ZONES = [
-    // Farm (Tier 1 — steady start, slower cycles)
     { id: "wheat",  region: "farm",   tier: 1, icon: "🌾", color: "#fde68a", unlockCost: 0,       basePrice: 6,     baseTime: 3.0,  baseUpg: 20,     growth: 1.18, req: {} },
     { id: "milk",   region: "farm",   tier: 1, icon: "🥛", color: "#e0f2fe", unlockCost: 150,     basePrice: 15,    baseTime: 3.8,  baseUpg: 75,     growth: 1.18, req: {} },
     { id: "fish",   region: "farm",   tier: 1, icon: "🐟", color: "#bae6fd", unlockCost: 650,     basePrice: 32,    baseTime: 4.5,  baseUpg: 220,    growth: 1.18, req: {} },
-    { id: "rice",   region: "farm",   tier: 1, icon: "🍚", color: "#fef9c3", unlockCost: 1800,    basePrice: 58,    baseTime: 5.0,  baseUpg: 520,    growth: 1.18, req: {} },
-    { id: "nori",   region: "farm",   tier: 1, icon: "🌿", color: "#bbf7d0", unlockCost: 4200,    basePrice: 90,    baseTime: 5.5,  baseUpg: 1100,   growth: 1.18, req: {} },
-    // Farm (Tier 2 — simple crafting, meaningful progression walls)
     { id: "cheese", region: "farm",   tier: 2, icon: "🧀", color: "#fde047", unlockCost: 1400,    basePrice: 115,   baseTime: 6.0,  baseUpg: 650,    growth: 1.20, req: { milk: 2 } },
+    { id: "rice",   region: "farm",   tier: 1, icon: "🍚", color: "#fef9c3", unlockCost: 1800,    basePrice: 58,    baseTime: 5.0,  baseUpg: 520,    growth: 1.18, req: {} },
     { id: "bun",    region: "farm",   tier: 2, icon: "🥐", color: "#fed7aa", unlockCost: 3800,    basePrice: 155,   baseTime: 6.5,  baseUpg: 1400,   growth: 1.20, req: { wheat: 2, milk: 1 } },
+    { id: "nori",   region: "farm",   tier: 1, icon: "🌿", color: "#bbf7d0", unlockCost: 4200,    basePrice: 90,    baseTime: 5.5,  baseUpg: 1100,   growth: 1.18, req: {} },
+    { id: "tomato", region: "farm", tier: 1, icon: "🍅", color: "#fca5a5", unlockCost: 5200, basePrice: 105, baseTime: 5.8, baseUpg: 1400, growth: 1.19, req: {} },
+    { id: "flour", region: "farm", tier: 1, icon: "🌾", color: "#fde68a", unlockCost: 7600, basePrice: 130, baseTime: 6.1, baseUpg: 1900, growth: 1.19, req: { wheat: 1 } },
+    { id: "sugar", region: "farm", tier: 1, icon: "🍯", color: "#fcd34d", unlockCost: 10500, basePrice: 165, baseTime: 6.3, baseUpg: 2500, growth: 1.19, req: {} },
+    { id: "egg", region: "farm", tier: 1, icon: "🥚", color: "#fff7d6", unlockCost: 14500, basePrice: 190, baseTime: 6.6, baseUpg: 3200, growth: 1.19, req: {} },
+    { id: "herb", region: "farm", tier: 1, icon: "🌱", color: "#bbf7d0", unlockCost: 8700, basePrice: 120, baseTime: 6.4, baseUpg: 3600, growth: 1.19, req: {} },
+    { id: "sauce", region: "farm", tier: 2, icon: "🍅", color: "#ef4444", unlockCost: 20000, basePrice: 310, baseTime: 7.1, baseUpg: 4600, growth: 1.20, req: { tomato: 1, herb: 1 } },
+    { id: "dough", region: "farm", tier: 2, icon: "🥣", color: "#fed7aa", unlockCost: 25000, basePrice: 355, baseTime: 7.5, baseUpg: 6500, growth: 1.20, req: { flour: 1, egg: 1, milk: 1 } },
     { id: "sushi",  region: "farm",   tier: 2, icon: "🍣", color: "#fecaca", unlockCost: 11000,   basePrice: 520,   baseTime: 7.2,  baseUpg: 3200,   growth: 1.20, req: { fish: 1, rice: 1, nori: 1 } },
-    // Farm (Tier 3 — complex crafting, mid-game)
-    { id: "pizza",  region: "farm",   tier: 3, icon: "🍕", color: "#fdba74", unlockCost: 28000,   basePrice: 780,   baseTime: 8.2,  baseUpg: 7500,   growth: 1.22, req: { wheat: 2, cheese: 1, fish: 1 } },
-    { id: "ramen",  region: "farm",   tier: 3, icon: "🍜", color: "#fca5a5", unlockCost: 75000,   basePrice: 1850,  baseTime: 9.0,  baseUpg: 18000,  growth: 1.22, req: { sushi: 1, wheat: 2 } },
+    { id: "pizza",  region: "farm",   tier: 3, icon: "🍕", color: "#fdba74", unlockCost: 28000,   basePrice: 780,   baseTime: 8.2,  baseUpg: 7500,   growth: 1.22, req: { dough: 1, cheese: 1, sauce: 1 } },
+    { id: "veggie", region: "farm", tier: 2, icon: "🥕", color: "#fdba74", unlockCost: 42000, basePrice: 510, baseTime: 7.8, baseUpg: 8500, growth: 1.20, req: { tomato: 1, herb: 1, wheat: 1 } },
+    { id: "pasta", region: "farm", tier: 2, icon: "🍝", color: "#fbbf24", unlockCost: 60000, basePrice: 720, baseTime: 8.2, baseUpg: 12000, growth: 1.21, req: { flour: 1, egg: 1 } },
+    { id: "ramen",  region: "farm",   tier: 3, icon: "🍜", color: "#fca5a5", unlockCost: 75000,   basePrice: 1850,  baseTime: 9.0,  baseUpg: 18000,  growth: 1.22, req: { pasta: 1, veggie: 1, nori: 1 } },
+    { id: "pie", region: "farm", tier: 3, icon: "🥧", color: "#fdba74", unlockCost: 95000, basePrice: 1150, baseTime: 8.8, baseUpg: 19000, growth: 1.21, req: { dough: 1, sugar: 1, egg: 1 } },
     { id: "cake",   region: "farm",   tier: 3, icon: "🎂", color: "#fbcfe8", unlockCost: 190000,  basePrice: 2600,  baseTime: 10.0, baseUpg: 42000,  growth: 1.22, req: { bun: 1, milk: 2, cheese: 1 } },
     // Banquet Island (Tier 4 — true late-game goals)
     { id: "matcha", region: "island", tier: 4, icon: "🍵", color: "#86efac", unlockCost: 450000,  basePrice: 4200,  baseTime: 7.5,  baseUpg: 95000,  growth: 1.23, req: {} },

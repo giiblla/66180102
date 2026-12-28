@@ -2996,3 +2996,23 @@ body::before {
  @keyframes chimney {0%{opacity:0}20%{opacity:.8}100%{opacity:0;transform:translate(3cqw,-7cqw) scale(2.4)}}
  @keyframes craft {0%,60%,100%{transform:rotate(-4deg)}30%,45%{transform:rotate(12deg) scaleY(.88)}}
 }
+
+/* Workshop actors and travelling satchels */
+#village .artisan, #village .porter {width:14cqw}
+#village .artisan {top:13cqw;left:1%}
+#village .porter .product {background:#fff0ba;border:2px solid #914630;box-shadow:0 3px #a36232;padding:2px;bottom:2%;right:-17%}
+#village .handoff {position:absolute;left:42%;top:40%;z-index:5;pointer-events:none;width:7cqw;height:7cqw}
+.coat-rack {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#village[data-coat=luna] .porter,#village[data-coat=luna] .artisan {filter:drop-shadow(0 0 4px #b5ffff)}
+#village[data-coat=blossom] .porter,#village[data-coat=blossom] .artisan {filter:drop-shadow(0 0 4px #ffd0da)}
+@media (prefers-reduced-motion:no-preference){
+ #village .porter .product {animation:satchel .48s ease-in-out infinite alternate}
+ #village .is-working[data-job="2"] .artisan img {animation:knead 1.3s infinite}
+ #village .is-working[data-job="3"] .artisan img,#village .is-working[data-job="4"] .artisan img {animation:whisk 1.9s infinite}
+ #village[data-coat=luna] .porter::before,#village[data-coat=blossom] .porter::before {position:absolute;content:'✦';color:#fffcc1;left:0;top:15%;font-size:4cqw;animation:trail 1.35s infinite}
+ #village[data-coat=blossom] .porter::before {content:'✿';color:#ff95b4}
+ @keyframes trail {to{transform:translate(-5cqw,-4cqw) rotate(110deg);opacity:0}}
+ @keyframes satchel {to{transform:translateY(-3px) rotate(12deg)}}
+ @keyframes knead {25%,60%{transform:translateY(4%) scaleY(.88)}45%,80%{transform:translateY(-4%)}}
+ @keyframes whisk {30%{transform:translateX(7%) rotate(9deg)}70%{transform:translateX(-7%) rotate(-9deg)}}
+}
