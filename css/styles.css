@@ -3040,7 +3040,7 @@ body::before {
 #village .sign i{height:2px;margin-top:2px;background:#6c482e88}
 #village .sign em{background:#e8c66c}
 #village .sign-product{display:grid;place-items:center;width:clamp(28px,7.2cqw,46px);height:clamp(28px,7.2cqw,46px);margin:-13% auto 2px;position:relative;z-index:1;border:1px solid #6f4329;background:radial-gradient(circle at 34% 26%,#fff8df 0 18%,#f2d5a0 58%,#d1a66d 100%);border-radius:50%;box-shadow:0 2px 0 #5e3826,0 3px 7px #51321b2e,inset 0 0 0 2px #fff0c47a,inset 0 -3px 5px #9a653544;overflow:hidden}
-#village .sign-product::after{content:";position:absolute;inset:4px;border:1px solid #fff0c47a;border-radius:50%;pointer-events:none}
+#village .sign-product::after{content:"";position:absolute;inset:4px;border:1px solid #fff0c47a;border-radius:50%;pointer-events:none}
 #village .sign-product .product{width:76%;height:76%;filter:drop-shadow(0 1px 1px #4b2d1b45);position:relative;z-index:1}
 #village .plot:nth-child(even) .sign-product{background:radial-gradient(circle at 34% 26%,#fff9e8 0 18%,#f0d7b2 58%,#c99668 100%)}
 #village .sign-lock{display:block;font-size:clamp(11px,3cqw,18px);line-height:1;margin:-5% auto 2px}
