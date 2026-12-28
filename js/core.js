@@ -1716,25 +1716,6 @@ window.GameModules.register("core", (GM) => {
     return true;
   }
 
-  const PROMO_CODES = {
-    PAWSWELCOME: { crystals: 5, coat: 'blossom' },
-    PAWSNOPOPUP: { popupAdsOff: true },
-    PAWSFRIENDS: { goldenPaws: 3 }
-  };
-  function redeemPromo(code) {
-    const normalized = String(code || '').trim().toUpperCase();
-    const reward = PROMO_CODES[normalized];
-    if (!reward || state.promoCodes.includes(normalized)) return { ok:false, reason:'invalid' };
-    state.promoCodes.push(normalized);
-    if (reward.crystals) state.crystals += reward.crystals;
-    if (reward.goldenPaws) addGoldenPaws(reward.goldenPaws);
-    if (reward.popupAdsOff) state.popupAdsOff = true;
-    if (reward.coat && state.coats && !state.coats.includes(reward.coat)) state.coats.push(reward.coat);
-    saveGame(true);
-    notify('rebuild');
-    return { ok:true, reward };
-  }
-
   function buyHints() {
     if (state.crystals < 1) return false;
     state.crystals--;
@@ -2346,7 +2327,7 @@ window.GameModules.register("core", (GM) => {
     getHelperRecruitCount,
     getHelperRecruitCost,
     getZoneUnitPrice,
-    redeemPromo, PROMO_CODES,
+    
     getZoneCycleTime,
     calcUpgradeCost,
     ensureOrders,
