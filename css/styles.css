@@ -482,6 +482,11 @@ html, body {
 }
 .list-card--stacked { flex-direction: column; align-items: stretch; gap: 6px; }
 .list-card--status { background: linear-gradient(135deg,#fffefa,#fef3c7); }
+.upgrade-card .btn, .market-card .btn, .vip-order-card .btn { flex: 0 0 auto; }
+.market-card > div:last-child, .vip-order-card > div:last-child { min-width: 92px; }
+.upgrade-card { border-left: 5px solid #22c55e; }
+.market-card { border-left: 5px solid #14b8a6; }
+.vip-order-card { border-left: 5px solid #f59e0b; }
 .state-empty { padding: 22px 14px; text-align: center; border: 2px dashed #c49a6c; border-radius: 16px; color: var(--muted); background: rgba(255,251,235,.78); }
 .state-empty strong { display:block; color:var(--text); font-size:14px; margin-bottom:4px; }
 .state-empty span { font-size:11px; }

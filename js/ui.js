@@ -612,7 +612,7 @@ window.GameModules.register("ui", (GM) => {
       const calc = core.calcUpgradeCost(z, buyMult);
       const ms = core.getMilestoneInfo(zs.level);
       const card = document.createElement("div");
-      card.className = "list-card";
+      card.className = "list-card list-card--status upgrade-card";
       card.innerHTML = `
         <div class="list-card-info">
           <div class="list-card-title">${z.icon} ${escapeHtml(i18n.t("zones." + z.id))} · ${i18n.t("lvl")} ${zs.level} ${ms.stars ? STAR_HTML + ms.stars : ""}</div>
@@ -650,7 +650,7 @@ window.GameModules.register("ui", (GM) => {
       const st = core.state.stock[z.id] || 0;
       const res = core.getReserveFor(z.id);
       const card = document.createElement("div");
-      card.className = "list-card";
+      card.className = "list-card market-card";
       card.innerHTML = `
         <div class="list-card-info">
           <div class="list-card-title">${z.icon} ${escapeHtml(i18n.t("zones." + z.id))} <span class="badge">${BOX_HTML} ${st}</span> ${res > 0 ? `<span class="badge">${i18n.t("reserve")}: ${res}</span>` : ""}</div>
@@ -683,8 +683,7 @@ window.GameModules.register("ui", (GM) => {
       const z = data.getZone(v.zoneId);
       const ok = (s.stock[v.zoneId] || 0) >= v.qty;
       const vc = document.createElement("div");
-      vc.className = "list-card";
-      vc.style.background = "#fffbeb";
+      vc.className = "list-card list-card--status vip-order-card";
       vc.innerHTML = `
         <div class="list-card-info">
           <div class="list-card-title"><span class="badge badge-vip">${i18n.t("vip_order")}</span> ${z.icon} ${escapeHtml(i18n.t("zones." + z.id))} ×${v.qty}</div>
