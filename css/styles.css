@@ -570,7 +570,7 @@ html, body {
 /* Bottom navigation */
 #bottom-nav {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 3px;
   padding: 5px 4px calc(5px + max(env(safe-area-inset-bottom), var(--tg-safe-bottom, 0px)));
   background: linear-gradient(180deg, #f4c26b, #dfa045);
@@ -580,6 +580,7 @@ html, body {
 }
 
 .nav-btn {
+  position: relative;
   border: 2px solid var(--border);
   border-radius: 11px;
   background: #fff8ea;
@@ -592,12 +593,14 @@ html, body {
   font-size: 16px;
   cursor: pointer;
   color: var(--text);
+  transition: transform .16s ease, background .16s ease, box-shadow .16s ease, border-color .16s ease;
 }
 
 .nav-btn small {
   font-size: clamp(9px, 2.7vw, 11px);
   font-weight: 900;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .nav-btn.active {
@@ -605,12 +608,40 @@ html, body {
   transform: translateY(-2px);
   box-shadow: 0 2px 0 var(--border);
 }
+.nav-btn.active::after {
+  content: "";
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: -5px;
+  height: 4px;
+  border-radius: 999px;
+  background: #fffdf2;
+  box-shadow: 0 1px 0 rgba(110,69,38,.45);
+}
+.nav-btn:not(.active):hover {
+  transform: translateY(-1px);
+  border-color: #b45309;
+  background: #fffdf5;
+}
+.nav-btn:active { transform: translateY(2px) scale(.97); }
 .nav-btn img { transition: transform .16s ease; }
 .nav-btn:hover img, .nav-btn.active img { transform: translateY(-2px) scale(1.08); }
 
 .nav-btn.glow {
+  background: linear-gradient(135deg, #fff5b8, #f9c45e);
+}
+.nav-btn.glow::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b45309;
   animation: dotPulse 1.3s ease-in-out infinite;
-  background: linear-gradient(135deg, #fef08a, #f59e0b);
+  pointer-events: none;
 }
 
 /* Modals */
@@ -1592,7 +1623,6 @@ body::before {
   outline-offset: 2px;
 }
 
-.nav-btn:active,
 .list-card:active,
 .shop-card:active {
   transform: translateY(1px);
@@ -1699,7 +1729,6 @@ body::before {
   }
   .nav-btn {
     padding: 3px 2px;
-    flex-direction: row;
     justify-content: center;
     gap: 4px;
   }

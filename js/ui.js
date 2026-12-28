@@ -150,7 +150,10 @@ window.GameModules.register("ui", (GM) => {
       sdk.showInterstitial();
     }
     document.querySelectorAll(".nav-btn").forEach(b => {
-      b.classList.toggle("active", b.dataset.tab === tab);
+      const isActive = b.dataset.tab === tab;
+      b.classList.toggle("active", isActive);
+      if (isActive) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
     });
     renderViewport();
   }
