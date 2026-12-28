@@ -330,7 +330,7 @@ async function handleClaimAck(request, env) {
     return jsonResponse({ error: "Invalid initData signature" }, 403, env);
   }
   const ids = body && Array.isArray(body.chargeIds)
-    ? body.chargeIds.filter((x) => typeof x === "string" && x.length > 0 && x.length <= 128).slice(0, 100)
+    ? body.chargeIds.filter((x) => typeof x === "string" && x.length > 0 && x.length <= 256).slice(0, 100)
     : [];
   if (!ids.length) return jsonResponse({ ok: true, acked: 0 }, 200, env);
 
@@ -475,7 +475,7 @@ async function handleBotCommand(msg, env) {
       return;
     }
     const chargeId = parts.length === 2 ? parts[1].trim() : "";
-    if (!chargeId || chargeId.length > 128 || /\s/.test(chargeId)) {
+    if (!chargeId || chargeId.length > 256 || /\s/.test(chargeId)) {
       await sendTelegramMessage(env, chatId, "Использование: /refund <telegram_payment_charge_id>");
       return;
     }
@@ -1538,3 +1538,4 @@ export {
   handleLeaderboard,
   hashClientId
 };
+

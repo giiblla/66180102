@@ -167,7 +167,7 @@ window.GameModules.register("core", (GM) => {
     if (typeof raw.shopHighlightReason === "string") s.shopHighlightReason = raw.shopHighlightReason.slice(0, 32);
     if (raw.processedGrants && typeof raw.processedGrants === "object") {
       for (const [cid, ts] of Object.entries(raw.processedGrants)) {
-        if (typeof cid === "string" && cid.length > 0 && cid.length <= 128) s.processedGrants[cid] = Number.isFinite(ts) ? ts : 0;
+        if (typeof cid === "string" && cid.length > 0 && cid.length <= 256) s.processedGrants[cid] = Number.isFinite(ts) ? ts : 0;
       }
       const ids = Object.keys(s.processedGrants);
       if (ids.length > 2000) {
@@ -558,7 +558,7 @@ window.GameModules.register("core", (GM) => {
     if (!Array.isArray(grants) || !grants.length) return 0;
     let applied = 0;
     for (const g of grants) {
-      if (!g || typeof g.chargeId !== "string" || !g.chargeId || g.chargeId.length > 128) continue;
+      if (!g || typeof g.chargeId !== "string" || !g.chargeId || g.chargeId.length > 256) continue;
       if (state.processedGrants[g.chargeId]) continue;
       if (g.productId === "no_ads") {
         if (state.noAds) {
@@ -2402,3 +2402,4 @@ window.GameModules.register("core", (GM) => {
     }
   };
 });
+
