@@ -1854,7 +1854,7 @@ window.GameModules.register("ui", (GM) => {
     $("promo-redeem")?.addEventListener("click", async () => {
       const result = await sdk.redeemPromo($("promo-code")?.value || "");
       if (result && result.ok) {
-        if (result.crystals) s.crystals += Number(result.crystals);
+        if (typeof core.syncCommunity === "function") await core.syncCommunity();
         showToast("✓ " + i18n.t("promo_redeem")); core.saveGame(true); openSettings();
       } else showToast(i18n.t("promo_invalid"));
     });
