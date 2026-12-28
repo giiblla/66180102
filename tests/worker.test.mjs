@@ -32,6 +32,12 @@ function req(pathname, body, headers = {}) {
   });
 }
 
+test("health endpoint returns service status", async () => {
+  const res = await worker.default.fetch(new Request("https://worker.test/"), env);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, service: "paws-stars" });
+});
+
 function withFetch(handler, fn) {
   return async () => {
     const original = globalThis.fetch;
