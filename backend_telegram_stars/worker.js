@@ -38,7 +38,7 @@ function corsHeaders(env) {
   return {
     "Access-Control-Allow-Origin": (env && env.ALLOWED_ORIGIN) || "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, X-Stats-Key"
+    "Access-Control-Allow-Headers": "Content-Type, X-Stats-Key, X-Telegram-Init-Data"
   };
 }
 
@@ -291,7 +291,7 @@ async function handleClaim(request, env) {
       } catch (_) {}
     }
     const serialized = JSON.stringify(grants);
-    if (typeof env.PAYMENTS.put === "function" && idxRaw !== serialized) {
+    if (typeof env.PAYMENTS.put === "function" && (grants.length > 0 || idxRaw !== null) && idxRaw !== serialized) {
       try {
         await env.PAYMENTS.put(pendingKey, serialized);
       } catch (_) {}
@@ -337,7 +337,9 @@ async function handleClaimAck(request, env) {
       const parsed = JSON.parse(idxRaw);
       if (Array.isArray(parsed)) {
         const next = parsed.filter((g) => g && !ackSet.has(g.chargeId));
-        await env.PAYMENTS.put(pendingKey, JSON.stringify(next));
+        if (next.length !== parsed.length) {
+          await env.PAYMENTS.put(pendingKey, JSON.stringify(next));
+        }
       }
     }
     if (typeof env.PAYMENTS.delete === "function") {
