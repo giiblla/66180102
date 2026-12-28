@@ -1,0 +1,15 @@
+{
+  "name": "paws-stars",
+  "compatibility_date": "2026-12-17",
+  "main": "backend_telegram_stars/worker.js",
+  "kv_namespaces": [
+    {
+      "binding": "PAYMENTS",
+      "id": "482cdc0d909748fe958d9b12d0cdce59"
+    },
+    {
+      "binding": "ANALYTICS",
+      "id": "13f76a110d3d45579c0e8208299c7405"
+    }
+  ]
+}
