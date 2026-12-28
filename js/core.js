@@ -138,7 +138,7 @@ window.GameModules.register("core", (GM) => {
         weeklyClaimedDay: ""
       },
       crystals: 0, hints: 0, crystalSince: 0, mailAwards: 0,
-      theme: 'classic', themes: ['classic'],
+      stages: [0,0,0], pet: 'cat', pets: ['cat'], theme: 'classic', themes: ['classic'],
       unlockedBranches: {},
       eventProgress: {},
       onboardStep: 1,
@@ -354,6 +354,9 @@ window.GameModules.register("core", (GM) => {
       if (Number.isSafeInteger(raw[key]) && raw[key] >= 0) s[key] = raw[key];
     }
     s.mailAwards = Math.min(2, s.mailAwards);
+    s.stages = s.stages.map((_,i) => [1,2,3].includes(raw.stages?.[i]) ? raw.stages[i] : 0);
+    s.pets = Object.keys(pets).filter(id => id === 'cat' || (Array.isArray(raw.pets) && raw.pets.includes(id)));
+    if (s.pets.includes(raw.pet)) s.pet = raw.pet;
     s.themes = Object.keys(themes).filter(id => id === 'classic' || (Array.isArray(raw.themes) && raw.themes.includes(id)));
     if (s.themes.includes(raw.theme)) s.theme = raw.theme;
     if (s.unlockedBranches.winter_greenhouse && !s.crystalSince) s.crystalSince = Date.now();
@@ -630,7 +633,7 @@ window.GameModules.register("core", (GM) => {
       const ecoPerSec = getEconomyStats().totalIncomePerSec;
       let noReqPerSec = 0;
       for (const z of data.ZONES) {
-        if (state.zones[z.id].unlocked && Object.keys(z.req).length === 0) {
+        if (state.zones[z.id].unlocked && Object.keys(recipeFor(z)).length === 0) {
           noReqPerSec += getZoneUnitPrice(z) / getZoneCycleTime(z);
         }
       }
@@ -916,7 +919,7 @@ window.GameModules.register("core", (GM) => {
       const avgOut = 1 + (helper.double || 0);
       prodPerMin[z.id] += ratePerMin * avgOut;
 
-      for (const [reqId, qty] of Object.entries(z.req || {})) {
+      for (const [reqId, qty] of Object.entries(recipeFor(z) || {})) {
         consPerMin[reqId] += ratePerMin * qty;
       }
     }
@@ -942,8 +945,8 @@ window.GameModules.register("core", (GM) => {
   function getReserveFor(itemId) {
     let need = 0;
     for (const z of data.ZONES) {
-      if (state.zones[z.id].unlocked && z.req && z.req[itemId]) {
-        need += z.req[itemId] * 3;
+      if (state.zones[z.id].unlocked && recipeFor(z) && recipeFor(z)[itemId]) {
+        need += recipeFor(z)[itemId] * 3;
       }
     }
     return need;
@@ -1030,9 +1033,9 @@ window.GameModules.register("core", (GM) => {
       const zs = state.zones[z.id];
       if (!zs.unlocked) continue;
       if (zs.progress === 0 && !zs.isWorking) {
-        if (Object.keys(z.req).length > 0) {
-          if (!hasReq(z.req)) continue;
-          consumeReq(z.req);
+        if (Object.keys(recipeFor(z)).length > 0) {
+          if (!hasReq(recipeFor(z))) continue;
+          consumeReq(recipeFor(z));
         }
         zs.isWorking = true;
       }
@@ -1065,11 +1068,11 @@ window.GameModules.register("core", (GM) => {
     const z = data.getZone(zoneId);
     const zs = state.zones[zoneId];
     if (!z || !zs || !zs.unlocked) return { ok: false, reason: "locked" };
-    if (zs.progress === 0 && !zs.isWorking && !hasReq(z.req)) {
+    if (zs.progress === 0 && !zs.isWorking && !hasReq(recipeFor(z))) {
       return { ok: false, reason: "waiting" };
     }
-    if (zs.progress === 0 && !zs.isWorking && Object.keys(z.req).length > 0) {
-      consumeReq(z.req);
+    if (zs.progress === 0 && !zs.isWorking && Object.keys(recipeFor(z)).length > 0) {
+      consumeReq(recipeFor(z));
       zs.isWorking = true;
     }
     zs.progress += 0.20;
@@ -1113,7 +1116,7 @@ window.GameModules.register("core", (GM) => {
     const newStars = getMilestoneInfo(zs.level).stars;
     if (!silent) {
       playSfx(newStars > prevStars ? "milestone" : "buy");
-      if (newStars > prevStars) notify("toast", `⭐ ${i18n.t("zones." + z.id)} — ${i18n.t("lvl")} ${zs.level}!`);
+      if (newStars > prevStars) notify("toast", `⭐ ${zoneName(z.id)} — ${i18n.t("lvl")} ${zs.level}!`);
       saveGame();
     }
     return true;
@@ -1566,7 +1569,51 @@ window.GameModules.register("core", (GM) => {
     }
   }
 
-  const crystalPeriod = 72 * 60 * 60 * 1000;
+  const recipes = {
+    aurora: { cheese:{fish:1,milk:1}, bun:{wheat:2,fish:1}, sushi:{nori:1,rice:1,milk:1},
+      pizza:{bun:1,cheese:1,rice:2}, ramen:{sushi:1,cheese:2}, cake:{pizza:1,ramen:1,wheat:2} },
+    cherry: { cheese:{milk:1,wheat:1}, bun:{wheat:2,cheese:1}, sushi:{fish:1,rice:1,milk:1},
+      pizza:{milk:2,cheese:1,nori:1}, ramen:{sushi:1,nori:2}, cake:{bun:1,pizza:1,rice:2} }
+  };
+  function recipeFor(z) { return recipes[state.theme]?.[z.id] || z.req; }
+  function zoneName(id) {
+    return i18n.t((recipes[state.theme] && data.ZONES.some(z => z.id === id && z.region === 'farm') ? 'fresh_' + state.theme + '_' : 'zones.') + id);
+  }
+  const pets = {cat:0, rabbit:3, fox:5, panda:7};
+  function selectPet(id) {
+    if (!Object.hasOwn(pets,id)) return false;
+    if (!state.pets.includes(id)) {
+      if (state.crystals < pets[id]) return false;
+      state.crystals -= pets[id];
+      state.pets.push(id);
+    }
+    state.pet = id;
+    saveGame(true);
+    return true;
+  }
+  const hour = 3600000;
+  const durations = () => state.stages.map(level => (24 - 2*level)*hour);
+  const cycle = () => durations().reduce((a,b) => a+b,0);
+  function phases(now = Date.now()) {
+    let elapsed = now - (state.crystalSince || now);
+    return durations().map(duration => {
+      const progress = Math.max(0, Math.min(1, elapsed/duration));
+      elapsed -= duration;
+      return progress;
+    });
+  }
+  function improveStage(i) {
+    if (![0,1,2].includes(i) || !isBranchUnlocked('winter_greenhouse') || state.stages[i]>=3) return false;
+    const now = Date.now();
+    harvestCrystals(now);
+    const cost = 2*(state.stages[i]+1);
+    if (state.crystals < cost) return false;
+    state.crystals -= cost;
+    state.crystalSince += Math.round(phases(now)[i]*2*hour);
+    state.stages[i]++;
+    saveGame(true);
+    return true;
+  }
   const themes = { classic: 0, aurora: 8, cherry: 12 };
 
   function creditMailMilestones(player, count) {
@@ -1581,6 +1628,7 @@ window.GameModules.register("core", (GM) => {
   function harvestCrystals(now = Date.now()) {
     if (!isBranchUnlocked('winter_greenhouse') || !Number.isSafeInteger(now)) return 0;
     if (!state.crystalSince) state.crystalSince = now;
+    const crystalPeriod = cycle();
     const periods = Math.floor((now - state.crystalSince) / crystalPeriod);
     if (periods < 1) return 0;
     const amount = Math.min(3, periods);
@@ -2198,7 +2246,7 @@ window.GameModules.register("core", (GM) => {
     getSeasonalEventState,
     claimSeasonalEventGoal,
     getSeasonalBakeryState,
-    selectTheme, themes, harvestCrystals, crystalPeriod, addHints, buyHints,
+    selectTheme, themes, harvestCrystals, get crystalPeriod() { return cycle(); }, phases, improveStage, pets, selectPet, recipeFor, zoneName, addHints, buyHints,
     traceRoute, finishRoute, iceHint, iceRouteCount: iceRoutes.length,
     tickSeasonalBakery,
     setSeasonalDistWeight,

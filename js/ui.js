@@ -9,11 +9,11 @@ window.GameModules.register("ui", (GM) => {
   const BOX_HTML = `<span class="ico-inline ico-box" aria-hidden="true"></span>`;
   const STAR_HTML = `<span class="ico-inline ico-star" aria-hidden="true"></span>`;
   const LOCK_HTML = `<span class="ico-inline ico-lock" aria-hidden="true"></span>`;
-  const PAW_HTML = `<img class="ui-ico ui-ico-sm" src="assets/ico_paw.png" alt="" aria-hidden="true" />`;
-  const CHART_HTML = `<img class="ui-ico ui-ico-sm" src="assets/ico_chart.png" alt="" aria-hidden="true" />`;
-  const FAIR_HTML = `<img class="ui-ico ui-ico-sm" src="assets/ico_fair.png" alt="" aria-hidden="true" />`;
-  const ORDERS_HTML = `<img class="ui-ico ui-ico-sm" src="assets/ico_orders.png" alt="" aria-hidden="true" />`;
-  const GIFT_HTML = `<img class="ui-ico ui-ico-sm" src="assets/ico_gift.png" alt="" aria-hidden="true" />`;
+  const PAW_HTML = `<img class="ui-ico ui-ico-sm" src="assets/fresh/paw.webp" alt="" aria-hidden="true" />`;
+  const CHART_HTML = `<img class="ui-ico ui-ico-sm" src="assets/fresh/chart.webp" alt="" aria-hidden="true" />`;
+  const FAIR_HTML = `<img class="ui-ico ui-ico-sm" src="assets/fresh/fair.webp" alt="" aria-hidden="true" />`;
+  const ORDERS_HTML = `<img class="ui-ico ui-ico-sm" src="assets/fresh/orders.webp" alt="" aria-hidden="true" />`;
+  const GIFT_HTML = `<img class="ui-ico ui-ico-sm" src="assets/fresh/gift.webp" alt="" aria-hidden="true" />`;
   function locName(o) { const l = i18n.getLang(); return l === "ru" ? o.nameRu : (l === "tr" && o.nameTr ? o.nameTr : o.nameEn); }
   function locDesc(o) { const l = i18n.getLang(); return l === "ru" ? o.descRu : (l === "tr" && o.descTr ? o.descTr : o.descEn); }
   function fmtTimer(sec) {
@@ -32,15 +32,15 @@ window.GameModules.register("ui", (GM) => {
 
 
   function renderReqChipsHtml(z) {
-    const entries = Object.entries(z.req || {});
+    const entries = Object.entries(core.recipeFor(z) || {});
     if (!entries.length) return "";
     return `<div class="req-chips">${entries.map(([k, v]) => {
       const rz = data.getZone(k);
       const have = core.state.stock[k] || 0;
       const ok = have >= v;
       return `<button type="button" class="req-chip ${ok ? "ok" : "miss"}" data-req-goto="${k}">
-        <span>${rz ? rz.icon : ""}</span>
-        <span>${i18n.t("zones." + k)}</span>
+        <span>${rz ? product(rz) : ""}</span>
+        <span>${core.zoneName(k)}</span>
         <span class="req-chip-count">${have}/${v}</span>
       </button>`;
     }).join("")}</div>`;
@@ -180,6 +180,12 @@ window.GameModules.register("ui", (GM) => {
       const app = $('app');
       if (app.dataset.theme !== s.theme) app.dataset.theme = s.theme;
       const timer = $('moon-timer');
+      if (timer) core.phases().forEach((value,i)=>{
+        const btn = document.querySelector('[data-phase="'+i+'"]');
+        if (!btn) return;
+        btn.parentElement.querySelector('progress').value = value;
+        btn.disabled = s.stages[i]>=3 || s.crystals<2*(1+s.stages[i]);
+      });
       if (timer) timer.textContent = fmtTimer((s.crystalSince + core.crystalPeriod - Date.now()) / 1000);
       if (s.crystals || s.activeMapRegion === 'winter_yard' || s.activeMapRegion === 'winter_greenhouse') {
         sfw.title = i18n.t('moon');
@@ -198,7 +204,13 @@ window.GameModules.register("ui", (GM) => {
     const ev = core.getRotatingEvent();
     const ec = $("event-chip");
     ec.classList.remove("hidden");
-    setCachedText("event-chip", "🎉 " + i18n.t("events." + ev.id));
+    const bonus = activeTab === 'map' && core.activeEvent;
+    ec.disabled = !bonus;
+    if (bonus && !ec.onclick) ec.parentElement.scrollLeft = 0;
+    ec.onclick = bonus ? () => core.claimMapEvent() : null;
+    const title = s.theme !== 'classic' && (ev.zone || ev.zones)
+      ? (ev.zones || [ev.zone]).map(core.zoneName).join(' + ') + ' ×' + ev.mult : i18n.t('events.' + ev.id);
+    setCachedText('event-chip', bonus ? i18n.t('ev_' + bonus.kind) : '🎉 ' + title);
 
     if (typeof core.getSeasonalEventState === "function") {
       const es = core.getSeasonalEventState();
@@ -297,18 +309,13 @@ window.GameModules.register("ui", (GM) => {
     else if (activeTab === "fair") renderFair(vp);
   }
 
+  const themed = z => z.region === 'farm' && core.state.theme !== 'classic';
+  const art = z => 'assets/fresh/' + (themed(z) ? core.state.theme : 'classic') + '_' + z.id + '.webp';
+  const product = z => '<img class="product" alt="" src="' + art(z) + '">';
   function renderMap(vp) {
     vp.innerHTML = "";
     const s = core.state;
-    if (core.activeEvent) {
-      const eb = document.createElement("button");
-      eb.className = "map-event-btn";
-      eb.textContent = core.activeEvent.kind === "fish" ? i18n.t("ev_fish") :
-                       core.activeEvent.kind === "airship" ? i18n.t("ev_airship") :
-                       i18n.t("ev_patron");
-      eb.onclick = () => { core.claimMapEvent(); if (activeTab === "map") renderMap(vp); };
-      vp.appendChild(eb);
-    }
+
 
     const hasSeasonalBakery = typeof core.getSeasonalBakeryState === "function" && Boolean(core.getSeasonalBakeryState());
     const wgUnlocked = typeof core.isBranchUnlocked === "function" && core.isBranchUnlocked("winter_greenhouse");
@@ -326,17 +333,19 @@ window.GameModules.register("ui", (GM) => {
       const animate = !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
       const hero = document.createElement("div");
       hero.className = "hero-banner" + (isIsland ? " island-mode" : "");
+      const skin = !isIsland && s.theme !== 'classic';
+      if (skin) hero.style.backgroundImage = 'url(assets/fresh/' + s.theme + '_cover.webp)';
       hero.innerHTML = `
-        ${animate ? `<video class="hero-video-bg" src="assets/${isIsland ? "banquet_island_loop.mp4" : "wheat_field_loop.mp4"}" aria-hidden="true" autoplay loop muted playsinline></video>` : ""}
+        ${animate && !skin ? `<video class="hero-video-bg" src="assets/${isIsland ? "banquet_island_loop.mp4" : "wheat_field_loop.mp4"}" aria-hidden="true" autoplay loop muted playsinline></video>` : ""}
         <div class="hero-banner-text">
-          <div class="hero-banner-title">${isIsland ? i18n.t("region_island") : i18n.t("app_title")}</div>
+          <div class="hero-banner-title">${isIsland ? i18n.t("region_island") : skin ? i18n.t("moon_" + s.theme) : i18n.t("app_title")}</div>
           <div class="hero-banner-sub">${isIsland ? i18n.t("island_sub") : i18n.t("app_sub")}</div>
           <div class="map-progress">
             <label for="map-region-progress">${progressLabel} <strong>${unlocked}/${list.length}</strong></label>
             <progress id="map-region-progress" value="${unlocked}" max="${list.length}"></progress>
           </div>
         </div>
-        ${isIsland ? "" : `<div class="cat-video-pip" aria-hidden="true">${animate ? `<video src="assets/cat_farmer_loop.mp4" poster="assets/cat_farmer.png" autoplay loop muted playsinline></video>` : `<img src="assets/cat_farmer.png" alt="">`}</div>`}
+        ${isIsland ? "" : `<div class="cat-video-pip" aria-hidden="true">${s.pet !== "cat" ? `<img src="assets/fresh/${s.pet}.webp" alt="">` : animate ? `<video src="assets/cat_farmer_loop.mp4" poster="assets/cat_farmer.png" autoplay loop muted playsinline></video>` : `<img src="assets/cat_farmer.png" alt="">`}</div>`}
       `;
       vp.appendChild(hero);
     }
@@ -382,10 +391,23 @@ window.GameModules.register("ui", (GM) => {
             <div style="font-size:12px; margin-top:3px;">${escapeHtml(i18n.t("wg_sub"))}</div>
           </div>
         </div>
-        <p>${escapeHtml(i18n.t("moon_farm"))} <strong id="moon-timer"></strong></p>
+        <p>◆ ${s.crystals} · ${escapeHtml(i18n.t('moon_farm').replace('72',core.crystalPeriod/3600000))} <strong id="moon-timer"></strong></p>
+        ${s.stages.map((level,i)=>{
+          const price = (level+1)*2;
+          return `<section class="phase">
+            <img src="assets/fresh/${['dew','grow','gem'][i]}.webp" alt="">
+            <div><b>${i+1}. ${i18n.t('fresh_'+['dew','grow','cut'][i])}</b>
+            <small>${level}/3 · ${24-level*2} ${i18n.t('fresh_hr')}</small>
+            <progress max="1" value="${core.phases()[i]}"></progress></div>
+            <button class="btn btn-sm btn-amber" data-phase="${i}" ${level===3 || price>s.crystals?'disabled':''}>${level===3?'✓':'−2 '+i18n.t('fresh_hr')+' · '+price+' ◆'}</button>
+          </section>`;
+        }).join('')}
         <button type="button" class="btn btn-amber btn-sm" id="wg-back-farm">${escapeHtml(i18n.t("wb_back_farm"))}</button>
       `;
       vp.appendChild(wrap);
+      wrap.querySelectorAll('[data-phase]').forEach(btn => btn.onclick = () => {
+        if (core.improveStage(Number(btn.dataset.phase))) { renderViewport(); updateHeader(); }
+      });
       const back = $("wg-back-farm");
       if (back) back.onclick = () => { s.activeMapRegion = "farm"; core.saveGame(); renderViewport(); };
       return;
@@ -404,12 +426,12 @@ window.GameModules.register("ui", (GM) => {
       card.id = "map-location-" + z.id;
       card.setAttribute("role", "button");
       card.setAttribute("tabindex", "0");
-      card.setAttribute("aria-label", i18n.t("zones." + z.id));
+      card.setAttribute("aria-label", core.zoneName(z.id));
       card.innerHTML = `
         ${z.tier === 4 ? `<span class="map-tier4-badge">T4</span>` : ""}
         ${zs.unlocked && ms.stars > 0 ? `<span class="zone-stars">${STAR_HTML}${ms.stars}</span>` : ""}
-        <div class="zone-cat-badge tint-${z.id}"><img src="assets/cat_farmer.png" alt="" /></div>
-        <div class="zone-mini-svg">${z.id === "wheat"
+        <div class="zone-cat-badge">${product(z)}</div>
+        <div class="zone-mini-svg">${themed(z) ? `<div class="zone-mini-img-wrap" style="background-image:url(${art(z).replace(".webp","_view.webp")})"></div>` : z.id === "wheat"
           ? `<div class="zone-mini-img-wrap" style="background-image:url('assets/wheat_field_bg.webp')"></div>`
           : FARM_ART_ZONES.has(z.id)
           ? `<div class="zone-mini-img-wrap" style="background-image:url('assets/zone_${z.id}.webp')"></div>`
@@ -417,12 +439,12 @@ window.GameModules.register("ui", (GM) => {
           ? `<div class="zone-mini-img-wrap" style="background-image:url('assets/zone_${z.id}.webp')"></div>`
           : svg.miniScene(z)}</div>
         <div class="zone-card-title">
-          <span>${escapeHtml(i18n.t("zones." + z.id))}</span>
+          <span>${escapeHtml(core.zoneName(z.id))}</span>
           <span>${zs.unlocked ? i18n.t("lvl") + zs.level : LOCK_HTML}</span>
         </div>
         <div class="zone-card-sub">
           ${zs.unlocked
-            ? `${COIN_HTML} ${core.fmt(core.getZoneUnitPrice(z))} · ${BOX_HTML} ${s.stock[z.id] || 0}`
+            ? `${COIN_HTML} ${core.fmt(core.getZoneUnitPrice(z))} · ${BOX_HTML} <b id="count-${z.id}">${s.stock[z.id] || 0}</b>`
             : `${i18n.t("unlock")}: ${core.fmt(z.unlockCost)} ${COIN_HTML}`}
         </div>
         ${zs.unlocked ? `<div class="pbar"><div class="pbar-fill" id="mp-${z.id}"></div></div>` : ""}
@@ -431,7 +453,7 @@ window.GameModules.register("ui", (GM) => {
         if (zs.unlocked) {
           switchTab("zone", z.id);
         } else if (core.unlockZone(z.id)) {
-          showToast(`✨ ${escapeHtml(i18n.t("zones." + z.id))}!`);
+          showToast(`✨ ${escapeHtml(core.zoneName(z.id))}!`);
         } else {
           showToast(`${core.fmt(z.unlockCost)} 💰`);
         }
@@ -488,10 +510,10 @@ window.GameModules.register("ui", (GM) => {
     wrap.innerHTML = `
       <div class="zone-view-head">
         <button class="btn btn-sm" id="z-back">${i18n.t("back")}</button>
-        <strong>${z.icon} ${escapeHtml(i18n.t("zones." + z.id))}</strong>
+        <strong>${product(z)} ${escapeHtml(core.zoneName(z.id))}</strong>
         <span class="badge">${i18n.t("lvl")} ${zs.level} / ${ms.maxed ? "MAX" : ms.next}</span>
       </div>
-      <div class="scene-stage" id="z-stage">${z.id === "wheat"
+      <div class="scene-stage" id="z-stage">${themed(z) ? `<div class="art-stage-contain" style="background-image:url(${art(z).replace(".webp","_view.webp")})"><span class="art-stage-badge">${i18n.t("tap_boost")}</span><div class="stage-cat-pip" id="sc-worker-cat"><img class="friend" src="assets/fresh/${core.state.pet}.webp" alt=""></div></div>` : z.id === "wheat"
         ? `<div class="art-stage-contain" style="background-image:url('assets/wheat_field_bg.webp')"><span class="art-stage-badge">✨ ${i18n.t("tap_boost")}</span><div class="stage-cat-pip" id="sc-worker-cat"><video src="${getCatVideoForZone(z.id)}" autoplay loop muted playsinline></video></div></div>`
         : FARM_ART_ZONES.has(z.id)
         ? `<div class="art-stage-framed"><div class="art-stage-blur" style="background-image:url('assets/zone_${z.id}.webp')"></div><img class="art-stage-fg" src="assets/zone_${z.id}.webp" alt="" /><span class="art-stage-badge">✨ ${i18n.t("tap_boost")}</span><div class="stage-cat-pip" id="sc-worker-cat"><video src="${getCatVideoForZone(z.id)}" autoplay loop muted playsinline></video></div></div>`
@@ -559,7 +581,7 @@ window.GameModules.register("ui", (GM) => {
     const z = data.getZone(activeZoneId);
     const zs = core.state.zones[activeZoneId];
     const p = zs.progress;
-    const waiting = zs.progress === 0 && !zs.isWorking && !core.hasReq(z.req);
+    const waiting = zs.progress === 0 && !zs.isWorking && !core.hasReq(core.recipeFor(z));
 
     if (sceneCache.pbar) {
       sceneCache.pbar.style.width = `${Math.round(p * 100)}%`;
@@ -593,8 +615,8 @@ window.GameModules.register("ui", (GM) => {
     }
 
     const reqBox = document.getElementById("z-reqs");
-    if (reqBox && Object.keys(z.req || {}).length > 0) {
-      const key = Object.entries(z.req).map(([k, v]) => `${k}:${core.state.stock[k] || 0}/${v}`).join(",");
+    if (reqBox && Object.keys(core.recipeFor(z) || {}).length > 0) {
+      const key = Object.entries(core.recipeFor(z)).map(([k, v]) => `${k}:${core.state.stock[k] || 0}/${v}`).join(",");
       if (reqBox.dataset.key !== key) {
         reqBox.dataset.key = key;
         reqBox.innerHTML = renderReqChipsHtml(z);
@@ -632,7 +654,7 @@ window.GameModules.register("ui", (GM) => {
       card.className = "list-card list-card--status upgrade-card";
       card.innerHTML = `
         <div class="list-card-info">
-          <div class="list-card-title">${z.icon} ${escapeHtml(i18n.t("zones." + z.id))} · ${i18n.t("lvl")} ${zs.level} ${ms.stars ? STAR_HTML + ms.stars : ""}</div>
+          <div class="list-card-title">${product(z)} ${escapeHtml(core.zoneName(z.id))} · ${i18n.t("lvl")} ${zs.level} ${ms.stars ? STAR_HTML + ms.stars : ""}</div>
           <div class="list-card-sub">${COIN_HTML} ${core.fmt(core.getZoneUnitPrice(z))} · ⏱ ${core.getZoneCycleTime(z).toFixed(1)}s</div>
         </div>
         <button class="btn btn-green btn-sm" ${calc.count === 0 || core.state.coins < calc.cost ? "disabled" : ""}>
@@ -670,7 +692,7 @@ window.GameModules.register("ui", (GM) => {
       card.className = "list-card market-card";
       card.innerHTML = `
         <div class="list-card-info">
-          <div class="list-card-title">${z.icon} ${escapeHtml(i18n.t("zones." + z.id))} <span class="badge">${BOX_HTML} ${st}</span> ${res > 0 ? `<span class="badge">${i18n.t("reserve")}: ${res}</span>` : ""}</div>
+          <div class="list-card-title">${product(z)} ${escapeHtml(core.zoneName(z.id))} <span class="badge">${BOX_HTML} ${st}</span> ${res > 0 ? `<span class="badge">${i18n.t("reserve")}: ${res}</span>` : ""}</div>
           <div class="list-card-sub">${COIN_HTML} ${core.fmt(core.getZoneUnitPrice(z))} ${i18n.t("per_unit")}</div>
         </div>
         <div class="market-card-actions">
@@ -703,7 +725,7 @@ window.GameModules.register("ui", (GM) => {
       vc.className = "list-card list-card--status vip-order-card";
       vc.innerHTML = `
         <div class="list-card-info">
-          <div class="list-card-title"><span class="badge badge-vip">${i18n.t("vip_order")}</span> ${z.icon} ${escapeHtml(i18n.t("zones." + z.id))} ×${v.qty}</div>
+          <div class="list-card-title"><span class="badge badge-vip">${i18n.t("vip_order")}</span> ${product(z)} ${escapeHtml(core.zoneName(z.id))} ×${v.qty}</div>
           <div class="list-card-sub">${COIN_HTML} ${core.fmt(v.pay)} ${v.paws ? ` + ${PAW_HTML}${v.paws}` : ""} · ${BOX_HTML} ${s.stock[v.zoneId] || 0}/${v.qty}</div>
         </div>
         <div style="display:flex; flex-direction:column; gap:4px;">
@@ -729,7 +751,7 @@ window.GameModules.register("ui", (GM) => {
       c.className = "list-card order-card";
       c.innerHTML = `
         <div class="list-card-info">
-          <div class="list-card-title">${z.icon} ${escapeHtml(i18n.t("zones." + z.id))} ×${o.qty}</div>
+          <div class="list-card-title">${product(z)} ${escapeHtml(core.zoneName(z.id))} ×${o.qty}</div>
           <div class="list-card-sub">${COIN_HTML} ${core.fmt(o.pay)} · ${BOX_HTML} ${s.stock[o.zoneId] || 0}/${o.qty}</div>
         </div>
         <button class="btn btn-green btn-sm" ${ok ? "" : "disabled"}>${i18n.t("complete")}</button>
@@ -1277,7 +1299,7 @@ window.GameModules.register("ui", (GM) => {
       </div>`;
       body += `<div style="font-size:11px; font-weight:800; color:var(--muted); margin:0 0 4px;">${i18n.t("helper_target")}</div>
         <div class="tab-strip" style="flex-wrap:wrap; gap:4px;">${unlockedZones.map(z =>
-          `<button class="btn btn-sm ${targetZone === z.id ? "btn-amber" : ""}" data-target="${z.id}">${z.icon} ${escapeHtml(i18n.t("zones." + z.id))}</button>`
+          `<button class="btn btn-sm ${targetZone === z.id ? "btn-amber" : ""}" data-target="${z.id}">${product(z)} ${escapeHtml(core.zoneName(z.id))}</button>`
         ).join("")}</div>`;
       body += data.HELPERS.map(h => {
         const lv = s.ownedHelpers[h.id] || 0;
@@ -1421,10 +1443,14 @@ window.GameModules.register("ui", (GM) => {
     panel.className = 'moon-options';
     panel.innerHTML = `<strong>${escapeHtml(i18n.t('moon'))} · ◆ ${s.crystals}</strong>
       <small>${escapeHtml(i18n.t('moon_desc'))}</small>
-      <strong>${escapeHtml(i18n.t('moon_themes'))}</strong>${cards.join('')}`;
+      <strong>${escapeHtml(i18n.t('moon_themes'))}</strong>${cards.join('')}<strong>${i18n.t('fresh_pets')}</strong>${Object.entries(core.pets).map(([id,price])=>{
+        const owned = s.pets.includes(id);
+        return `<button class="theme-option" data-pet="${id}" ${s.pet===id || (!owned && price>s.crystals)?'disabled':''}><span><img class="product" src="assets/fresh/${id}.webp" alt=""> ${i18n.t('fresh_'+id)}</span><b>${s.pet===id?'✓':owned?i18n.t('moon_equip'):price+' ◆'}</b></button>`;
+      }).join('')}`;
     $('modal-body').prepend(panel);
-    panel.querySelectorAll('[data-skin]').forEach(btn => btn.onclick = () => {
-      if (!core.selectTheme(btn.dataset.skin)) return;
+    panel.querySelectorAll('[data-skin],[data-pet]').forEach(btn => btn.onclick = () => {
+      if (!(btn.dataset.pet ? core.selectPet(btn.dataset.pet) : core.selectTheme(btn.dataset.skin))) return;
+      renderViewport();
       updateHeader();
       panel.remove();
       mountThemes();
@@ -1552,7 +1578,7 @@ window.GameModules.register("ui", (GM) => {
       const cW = Math.round((c / maxRate) * 100);
       return `<div class="stats-row">
         <div class="stats-row-top">
-          <span>${z.icon} ${escapeHtml(i18n.t("zones." + z.id))}</span>
+          <span>${product(z)} ${escapeHtml(core.zoneName(z.id))}</span>
           <span class="${nCls}">${nStr}</span>
         </div>
         <div class="stats-row-meta">
@@ -1948,6 +1974,12 @@ window.GameModules.register("ui", (GM) => {
             if (!core.state.zones[z.id].unlocked) {
               $("map-location-" + z.id)?.classList.toggle("can-unlock", core.state.coins >= z.unlockCost);
             }
+            if (el) {
+              const count = $('count-' + z.id);
+              const amount = String(core.state.stock[z.id] || 0);
+              if (count && count.textContent !== amount) count.textContent = amount;
+              $('map-location-' + z.id).classList.toggle('is-working', !!core.state.zones[z.id].isWorking);
+            }
             if (el) el.style.width = `${Math.round(core.state.zones[z.id].progress * 100)}%`;
           }
         } else if (activeTab === "zone") {
@@ -1955,7 +1987,7 @@ window.GameModules.register("ui", (GM) => {
         }
       } else if (type === "rebuild" || type === "event") {
         updateHeader();
-        if (activeTab === "map" || type === "rebuild") renderViewport();
+        if (type === "rebuild") renderViewport();
       } else if (type === "leaderboard_refresh") {
         if (activeModal === "leaderboard" && !lbLoading) {
           loadLeaderboardData({ submitOnOpen: false, forceSubmit: false });

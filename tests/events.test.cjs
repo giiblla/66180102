@@ -315,3 +315,23 @@ test('Ice Mail: normal and star paths, replay safety, unlocks and migration', ()
 });
 
 console.log(`\nEvents tests: ${passed} pass, 0 fail`);
+
+test('Workshop keeps phase progress and companions through migration', () => {
+  const {core} = loadGame('?event=newyear_2027');
+  const s = core.state;
+  s.crystals = 50;
+  assert.equal(core.improveStage(0), false);
+  s.unlockedBranches.winter_greenhouse = true;
+  s.crystalSince = Date.now()-36*3600000;
+  for(const i of [0,1,2]) {
+    for(let n=0;n<3;n++) assert.ok(core.improveStage(i));
+    assert.equal(core.improveStage(i), false);
+    assert.ok(Math.abs(core.phases()[1]-.5)<.001);
+  }
+  assert.equal(core.crystalPeriod,54*3600000);
+  assert.ok(core.selectPet('fox') && core.selectPet('fox'));
+  assert.equal(s.crystals,9);
+  const restored = core.migrateState(JSON.parse(JSON.stringify(s)));
+  assert.equal(restored.pet,'fox');
+  assert.equal(restored.stages.join(','),'3,3,3');
+});
