@@ -17,6 +17,7 @@ window.GameModules.register("analytics", (GM) => {
   let heartbeatTimer = null;
   let flushing = false;
   const sessionId = randomId();
+  let campaign = "";
 
   // Active-time tracking (pauses when tab/window is hidden).
   let activeAccumMs = 0;
@@ -186,6 +187,12 @@ window.GameModules.register("analytics", (GM) => {
   }
 
   function boot() {
+    try {
+      const params = new URLSearchParams(window.location.search || "");
+      const raw = params.get("campaign") || params.get("utm_source") || "";
+      campaign = /^[a-z0-9_-]{1,32}$/i.test(raw) ? raw.toLowerCase() : "";
+    } catch (_) { campaign = ""; }
+    if (campaign) track("campaign_open", { campaign });
     if (started) return;
     started = true;
     if (!ENDPOINT) return; // analytics is a complete no-op until a collector URL is configured

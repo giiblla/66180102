@@ -673,7 +673,8 @@ const TRACKED_EVENTS = [
   "zone_unlock",
   "upgrade",
   "ad_watch",
-  "iap_grant"
+  "iap_grant",
+  "campaign_open"
 ];
 const TRACKED_EVENT_SET = new Set(TRACKED_EVENTS);
 
