@@ -1276,6 +1276,10 @@ function lbJson(obj, status, env) {
 }
 
 async function readLeaderboard(env) {
+  if (env.COMMUNITY) {
+    const rows = await env.COMMUNITY.prepare("SELECT uid AS id,nickname,score,ts FROM leaderboard ORDER BY score DESC,ts ASC LIMIT ?").bind(LEADERBOARD_STORE_LIMIT).all();
+    if (rows && Array.isArray(rows.results) && rows.results.length) return rows.results;
+  }
   const raw = await env.PAYMENTS.get(LEADERBOARD_KEY);
   if (!raw) return [];
   try {
@@ -1289,7 +1293,7 @@ async function readLeaderboard(env) {
 
 async function handleLeaderboardSubmit(request, env) {
   if (!env.BOT_TOKEN) return lbJson({ ok: false, error: "BOT_TOKEN not configured" }, 500, env);
-  if (!env.PAYMENTS || typeof env.PAYMENTS.get !== "function" || typeof env.PAYMENTS.put !== "function") {
+  if ((!env.PAYMENTS || typeof env.PAYMENTS.get !== "function" || typeof env.PAYMENTS.put !== "function") && !env.COMMUNITY) {
     return lbJson({ ok: false, error: "PAYMENTS KV is not configured" }, 503, env);
   }
   let body;
@@ -1343,7 +1347,9 @@ async function handleLeaderboardSubmit(request, env) {
   const trimmed = entries.slice(0, LEADERBOARD_STORE_LIMIT);
   if (changed) {
     try {
-      await env.PAYMENTS.put(LEADERBOARD_KEY, JSON.stringify(trimmed));
+      if (env.COMMUNITY) {
+        await env.COMMUNITY.prepare("INSERT INTO leaderboard(uid,nickname,score,ts) VALUES(?1,?2,?3,?4) ON CONFLICT(uid) DO UPDATE SET nickname=excluded.nickname,score=MAX(leaderboard.score,excluded.score),ts=CASE WHEN excluded.score>leaderboard.score THEN excluded.ts ELSE leaderboard.ts END").bind(uid,nickname,finalScore,finalTs).run();
+      } else await env.PAYMENTS.put(LEADERBOARD_KEY, JSON.stringify(trimmed));
     } catch (err) {
       console.error("LEADERBOARD KV write failed", err && err.message);
       return lbJson({ ok: false, error: "Storage limit exceeded or unavailable" }, 503, env);
@@ -1360,7 +1366,7 @@ async function handleLeaderboardSubmit(request, env) {
 }
 
 async function handleLeaderboard(request, env) {
-  if (!env.PAYMENTS || typeof env.PAYMENTS.get !== "function") {
+  if ((!env.PAYMENTS || typeof env.PAYMENTS.get !== "function") && !env.COMMUNITY) {
     return lbJson({ ok: false, error: "PAYMENTS KV is not configured" }, 503, env);
   }
   let initData = request.headers.get("X-Telegram-Init-Data") || "";
