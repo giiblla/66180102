@@ -369,16 +369,18 @@ async function handlePromo(request, env) {
     try {
       const uid = String(auth.userId);
       const signedParams = new URLSearchParams(String(body.initData || ""));
-      const start = String(signedParams.get("start_param") || signedParams.get("tgWebAppStartParam") || "");
+      const start = String(signedParams.get("start_param") || "");
       const inviter = /^ref_([1-9][0-9]{0,15})$/.exec(start)?.[1] || null;
       await env.COMMUNITY.batch([
-        env.COMMUNITY.prepare("INSERT OR IGNORE INTO players(uid,joined,inviter) VALUES(?1,unixepoch(),?2)").bind(uid, inviter && inviter !== uid ? inviter : null),
-        env.COMMUNITY.prepare("INSERT OR IGNORE INTO rewards(uid,ticket,kind,amount) SELECT ?1,'invitee:'||?1,'invitee',3 FROM players WHERE uid=?1 AND inviter IS NOT NULL").bind(uid, uid),
-        env.COMMUNITY.prepare("INSERT OR IGNORE INTO rewards(uid,ticket,kind,amount) SELECT inviter,'inviter:'||uid,'inviter',3 FROM players WHERE uid=?1 AND inviter IS NOT NULL AND joined + 600 <= unixepoch()").bind(uid)
+        env.COMMUNITY.prepare("INSERT OR IGNORE INTO players(uid,joined,inviter) VALUES(?1,unixepoch(),(SELECT uid FROM players WHERE uid=?2))").bind(uid, inviter && inviter !== uid ? inviter : null),
+        env.COMMUNITY.prepare("INSERT OR IGNORE INTO rewards(uid,ticket,kind,amount) SELECT ?1,'invitee:'||?1,'invitee',3 FROM players WHERE uid=?1 AND inviter IS NOT NULL").bind(uid),
+        env.COMMUNITY.prepare("INSERT OR IGNORE INTO rewards(uid,ticket,kind,amount) SELECT inviter,'inviter:'||uid,'inviter',3 FROM players WHERE uid=?1 AND inviter IS NOT NULL AND joined + 600 <= ?2").bind(uid,Number(signedParams.get('auth_date'))),
+        env.COMMUNITY.prepare("UPDATE players SET qualified=1 WHERE uid=?1 AND qualified=0 AND inviter IS NOT NULL AND joined+600<=?2").bind(uid,Number(signedParams.get('auth_date')))
       ]);
       const pending = await env.COMMUNITY.prepare("SELECT rowid AS id, kind, amount FROM rewards WHERE uid=?1 AND delivered IS NULL ORDER BY rowid LIMIT 50").bind(uid).all();
       const stats = await env.COMMUNITY.prepare("SELECT COUNT(*) AS invited, COALESCE(SUM(qualified),0) AS qualified FROM players WHERE inviter=?1").bind(uid).first();
-      return jsonResponse({ ok: true, pending: pending.results || [], stats: stats || { invited: 0, qualified: 0 } }, 200, env);
+      const owned=await env.COMMUNITY.prepare("SELECT kind FROM rewards WHERE uid=? AND kind IN ('channel','friends','quiet')").bind(uid).all();
+      return jsonResponse({ ok: true, uid, owned:owned.results.map(r=>r.kind), pending: pending.results || [], stats: stats || { invited: 0, qualified: 0 } }, 200, env);
     } catch (_) { return jsonResponse({ ok: false, reason: "community_unavailable" }, 503, env); }
   }
   if (body && body.action === "community_ack") {
@@ -390,10 +392,8 @@ async function handlePromo(request, env) {
   }
   const code = String(body && body.code || "").trim().toUpperCase();
   if (!/^[A-Z0-9_-]{3,32}$/.test(code)) return jsonResponse({ ok: false, reason: "invalid" }, 200, env);
-  const ticket = `${code}:${auth.userId}`;
+  const uid=String(auth.userId);
   try {
-    const exists = await env.COMMUNITY.prepare("SELECT 1 FROM rewards WHERE uid=?1 AND ticket=?2").bind(String(auth.userId), ticket).first();
-    if (exists) return jsonResponse({ ok: false, reason: "used" }, 200, env);
     const coupon = await env.COMMUNITY.prepare("SELECT code,kind,quota FROM coupons WHERE code=?1").bind(code).first();
     if (!coupon) return jsonResponse({ ok: false, reason: "invalid" }, 200, env);
     if (coupon.kind === "channel") {
@@ -401,16 +401,17 @@ async function handlePromo(request, env) {
       const memberResp = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/getChatMember?chat_id=${encodeURIComponent("@" + channel)}&user_id=${encodeURIComponent(auth.userId)}`);
       const memberJson = await memberResp.json().catch(() => null);
       const status = memberJson && memberJson.ok && memberJson.result && memberJson.result.status;
-      if (!memberJson || !memberJson.ok || !["creator", "administrator", "member"].includes(status)) return jsonResponse({ ok: false, reason: "channel_subscription_required" }, 200, env);
+      if (!memberJson?.ok) return jsonResponse({ok:false,reason:'unavailable'},503,env);
+      if (![ "creator", "administrator", "member"].includes(status)) return jsonResponse({ ok: false, reason: "channel_subscription_required" }, 200, env);
     }
-    const count = await env.COMMUNITY.prepare("SELECT COUNT(*) AS n FROM rewards WHERE kind=?1").bind(coupon.kind).first();
-    if (Number(count && count.n) >= Number(coupon.quota)) return jsonResponse({ ok: false, reason: "depleted" }, 200, env);
-    await env.COMMUNITY.batch([
-      env.COMMUNITY.prepare("INSERT INTO players(uid,joined) VALUES(?1,unixepoch()) ON CONFLICT(uid) DO NOTHING").bind(String(auth.userId)),
-      env.COMMUNITY.prepare("INSERT INTO rewards(uid,ticket,kind,amount,delivered) VALUES(?1,?2,?3,?4,1)").bind(String(auth.userId), ticket, coupon.kind, coupon.kind === "channel" ? 5 : 0)
-    ]);
-    const coat = coupon.kind.startsWith("coat_") ? coupon.kind.slice(5) : null;
-    return jsonResponse({ ok: true, kind: coupon.kind, crystals: coupon.kind === "channel" ? 5 : 0, coat }, 200, env);
+    const result = await env.COMMUNITY.prepare(
+      "INSERT OR IGNORE INTO rewards(uid,ticket,kind,amount) SELECT ?1,'promo:'||kind,kind,CASE WHEN kind='channel' THEN 5 ELSE 0 END FROM coupons c WHERE code=?2 AND (SELECT count(*) FROM rewards r WHERE r.kind=c.kind)<quota AND NOT EXISTS(SELECT 1 FROM rewards WHERE uid=?1 AND kind=c.kind)"
+    ).bind(uid,code).run();
+    if (!result.meta.changes) {
+      const existing=await env.COMMUNITY.prepare('SELECT delivered FROM rewards WHERE uid=? AND kind=?').bind(uid,coupon.kind).first();
+      if (!existing || existing.delivered!=null) return jsonResponse({ok:false,reason:existing?'used':'depleted'},200,env);
+    }
+    return jsonResponse({ok:true,kind:coupon.kind},200,env);
   } catch (err) { return jsonResponse({ error: "Community storage error" }, 500, env); }
 }
 
