@@ -117,6 +117,10 @@ window.GameModules.register("core", (GM) => {
       lastFreeRecruitDate: "",
       soundOn: true,
       noAds: false,
+        popupAdsOff: false,
+        promoCodes: [],
+        telegramId: '',
+
       shopHighlight: false,
       shopHighlightSeen: false,
       shopHighlightReason: "",
@@ -158,6 +162,12 @@ window.GameModules.register("core", (GM) => {
     if (typeof raw.lastFreeRecruitDate === "string") s.lastFreeRecruitDate = raw.lastFreeRecruitDate;
     if (typeof raw.soundOn === "boolean") s.soundOn = raw.soundOn;
     if (typeof raw.noAds === "boolean") s.noAds = raw.noAds;
+    if (typeof raw.popupAdsOff === "boolean") s.popupAdsOff = raw.popupAdsOff;
+    if (Array.isArray(raw.promoCodes)) s.promoCodes = raw.promoCodes.filter(x => typeof x === 'string').slice(0, 40);
+    if (typeof raw.telegramId === 'string') s.telegramId = raw.telegramId.slice(0, 64);
+    if (typeof raw.popupAdsOff === "boolean") s.popupAdsOff = raw.popupAdsOff;
+    if (Array.isArray(raw.promoCodes)) s.promoCodes = raw.promoCodes.filter(x => typeof x === 'string').slice(0, 40);
+    if (typeof raw.telegramId === 'string') s.telegramId = raw.telegramId.slice(0, 64);
     if (typeof raw.shopHighlight === "boolean") s.shopHighlight = raw.shopHighlight;
     if (typeof raw.shopHighlightSeen === "boolean") s.shopHighlightSeen = raw.shopHighlightSeen;
     if (typeof raw.shopHighlightReason === "string") s.shopHighlightReason = raw.shopHighlightReason.slice(0, 32);
@@ -842,16 +852,18 @@ window.GameModules.register("core", (GM) => {
     const labMult = 1 + (state.labIncomeBonus || 0);
     const seasonalMult = getSeasonalEventBonus().incomeMult;
 
-    return Math.round(z.basePrice * (1 + (lvl - 1) * 0.28) * ms.mult * techGlobal * techTier * pawMult * boostMult * decorMult * labMult * helper.income * evMult * seasonalMult);
+    return Math.round(z.basePrice * ms.mult * techGlobal * techTier * pawMult * boostMult * decorMult * labMult * helper.income * evMult * seasonalMult);
   }
 
   function getZoneCycleTime(z) {
     const zs = state.zones[z.id];
+    const lvl = Math.max(1, zs.level);
     const helper = getHelperBonus(z.id);
     const speedTech = 1 + (state.tech.paws || 0) * 0.10;
     const speedPaw = 1 + (state.talents.paw_speed || 0) * 0.12;
     const boostSpd = Date.now() < state.activeBoosts.speedUntil ? 2 : 1;
-    const msSpeed = 1 + getMilestoneInfo(zs.level).stars * 0.10;
+    const levelSpeed = 1 + Math.min(1.5, Math.max(0, lvl - 1) * 0.035);
+    const msSpeed = levelSpeed * (1 + getMilestoneInfo(zs.level).stars * 0.10);
     const labSpd = 1 + (state.labSpeedBonus || 0);
     const seasonalSpd = getSeasonalEventBonus().speedMult;
     return Math.max(0.45, z.baseTime / (speedTech * speedPaw * boostSpd * msSpeed * labSpd * helper.speed * seasonalSpd));
@@ -938,7 +950,7 @@ window.GameModules.register("core", (GM) => {
       const zs = state.zones[z.id];
       if (!zs || !zs.unlocked) continue;
       netPerMin[z.id] = prodPerMin[z.id] - consPerMin[z.id];
-      if (state.autoSell[z.id] && netPerMin[z.id] > 0) {
+      if (netPerMin[z.id] > 0) {
         totalIncomePerSec += (netPerMin[z.id] / 60) * getZoneUnitPrice(z);
       }
     }
@@ -1005,13 +1017,14 @@ window.GameModules.register("core", (GM) => {
 
   function completeCycle(z) {
     const zs = state.zones[z.id];
+    const lvl = Math.max(1, zs.level);
     const helper = getHelperBonus(z.id);
     const amount = Math.random() < helper.double ? 2 : 1;
     zs.isWorking = false;
     state.craftedCounts[z.id] = (state.craftedCounts[z.id] || 0) + amount;
     state.stats.totalCrafted = (state.stats.totalCrafted || 0) + amount;
 
-    if (state.autoSell[z.id]) {
+    if (true) {
       const reserve = getReserveFor(z.id);
       const cur = state.stock[z.id] || 0;
       const space = Math.max(0, reserve - cur);
@@ -1703,6 +1716,25 @@ window.GameModules.register("core", (GM) => {
     return true;
   }
 
+  const PROMO_CODES = {
+    PAWSWELCOME: { crystals: 5, coat: 'blossom' },
+    PAWSNOPOPUP: { popupAdsOff: true },
+    PAWSFRIENDS: { goldenPaws: 3 }
+  };
+  function redeemPromo(code) {
+    const normalized = String(code || '').trim().toUpperCase();
+    const reward = PROMO_CODES[normalized];
+    if (!reward || state.promoCodes.includes(normalized)) return { ok:false, reason:'invalid' };
+    state.promoCodes.push(normalized);
+    if (reward.crystals) state.crystals += reward.crystals;
+    if (reward.goldenPaws) addGoldenPaws(reward.goldenPaws);
+    if (reward.popupAdsOff) state.popupAdsOff = true;
+    if (reward.coat && state.coats && !state.coats.includes(reward.coat)) state.coats.push(reward.coat);
+    saveGame(true);
+    notify('rebuild');
+    return { ok:true, reward };
+  }
+
   function buyHints() {
     if (state.crystals < 1) return false;
     state.crystals--;
@@ -2314,6 +2346,7 @@ window.GameModules.register("core", (GM) => {
     getHelperRecruitCount,
     getHelperRecruitCost,
     getZoneUnitPrice,
+    redeemPromo, PROMO_CODES,
     getZoneCycleTime,
     calcUpgradeCost,
     ensureOrders,
