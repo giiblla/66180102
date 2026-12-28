@@ -565,7 +565,7 @@ window.GameModules.register("sdk", (GM) => {
   async function syncCommunity(startParam) {
     if (PLATFORM !== "telegram" || !hasStarsBackend() || !tg) return { ok:false, reason:"unavailable" };
     try {
-      const resp = await fetch(starsEndpoint("/promo"), { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ initData:tg.initData || "", action:"sync", startParam:String(startParam || getStartParam() || "") }) });
+      const resp = await fetch(starsEndpoint("/promo"), { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ initData:tg.initData || "", action:"sync" }) });
       const data = await resp.json();
       return resp.ok ? data : { ok:false, reason:"http_"+resp.status };
     } catch (_) { return { ok:false, reason:"network" }; }

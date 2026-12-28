@@ -368,7 +368,8 @@ async function handlePromo(request, env) {
   if (body && body.action === "sync") {
     try {
       const uid = String(auth.userId);
-      const start = String(body.startParam || "");
+      const signedParams = new URLSearchParams(String(body.initData || ""));
+      const start = String(signedParams.get("start_param") || signedParams.get("tgWebAppStartParam") || "");
       const inviter = /^ref_([1-9][0-9]{0,15})$/.exec(start)?.[1] || null;
       await env.COMMUNITY.batch([
         env.COMMUNITY.prepare("INSERT OR IGNORE INTO players(uid,joined,inviter) VALUES(?1,unixepoch(),?2)").bind(uid, inviter && inviter !== uid ? inviter : null),
