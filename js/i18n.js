@@ -100,7 +100,8 @@ window.GameModules.register("i18n", () => {
       ref_count_label: "Приглашено друзей",
       ref_earned_label: "Заработано с рефералов",
       ref_bonus_toast: "+3 🐾 бонус за приглашение!",
-      ref_honest_note: "Приглашённый получает +3 🐾 сразу. Начисление награды пригласившему требует серверной связки.",
+      ref_honest_note: "Награды за приглашения подтверждаются сервером после проверки активности.",
+      check_sub: "Проверить подписку", gift_channel: "Награда канала", club_retry: "Не удалось проверить, попробуйте ещё раз",
       shop_btn: "Магазин лапок",
       moon: "Лунные кристаллы",
       moon_pack: "20 лунных кристаллов",
@@ -458,7 +459,8 @@ window.GameModules.register("i18n", () => {
       ref_count_label: "Friends invited",
       ref_earned_label: "Earned from referrals",
       ref_bonus_toast: "+3 🐾 referral bonus!",
-      ref_honest_note: "Invitees receive +3 🐾 immediately. Crediting the inviter requires server-side linking.",
+      ref_honest_note: "Referral rewards are confirmed by the server after activity is verified.",
+      check_sub: "Check subscription", gift_channel: "Channel reward", club_retry: "Could not verify, try again",
       shop_btn: "Paw Shop",
       moon: "Moon Crystals",
       moon_pack: "20 Moon Crystals",
@@ -816,7 +818,8 @@ window.GameModules.register("i18n", () => {
       ref_count_label: "Davet edilen arkadaş",
       ref_earned_label: "Davetten kazanılan",
       ref_bonus_toast: "+3 🐾 davet bonusu!",
-      ref_honest_note: "Davet edilen hemen +3 🐾 alır. Davet edene ödül için sunucu bağlantısı gerekir.",
+      ref_honest_note: "Davet ödülleri etkinlik doğrulandıktan sonra sunucu tarafından onaylanır.",
+      check_sub: "Aboneliği kontrol et", gift_channel: "Kanal ödülü", club_retry: "Doğrulanamadı, tekrar deneyin",
       shop_btn: "Pati Mağazası",
       moon: "Ay Kristalleri",
       moon_pack: "20 Ay Kristali",
@@ -1124,3 +1127,4 @@ window.GameModules.register("i18n", () => {
 
   return { dict, initLang, setLang, getLang, t };
 });
+

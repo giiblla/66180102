@@ -944,7 +944,7 @@ window.GameModules.register("core", (GM) => {
 
   function hasReq(req) {
     for (const [k, v] of Object.entries(req || {})) {
-      if ((state.stock[k] || 0) < v) return false;
+      if (availableStock(k) < v) return false;
     }
     return true;
   }
@@ -1007,7 +1007,18 @@ window.GameModules.register("core", (GM) => {
         need += recipeFor(z)[itemId] * 3;
       }
     }
-    return need;
+    return need + orderReserve(itemId);
+  }
+
+  function orderReserve(id) {
+    const qty = o => o?.zoneId === id && Number.isSafeInteger(o.qty) && o.qty > 0 ? o.qty : 0;
+    const vip = state.vipOrder;
+    return state.orders.reduce((sum,o)=>sum+qty(o),0) +
+      (Number.isFinite(vip?.expiresAt) && vip.expiresAt > Date.now() ? qty(vip) : 0);
+  }
+
+  function availableStock(id) {
+    return Math.max(0,(state.stock[id] || 0) - orderReserve(id));
   }
 
   function addGoldenPaws(amount) {
@@ -1060,17 +1071,10 @@ window.GameModules.register("core", (GM) => {
     state.craftedCounts[z.id] = (state.craftedCounts[z.id] || 0) + amount;
     state.stats.totalCrafted = (state.stats.totalCrafted || 0) + amount;
 
-    if (true) {
-      const reserve = getReserveFor(z.id);
-      const cur = state.stock[z.id] || 0;
-      const space = Math.max(0, reserve - cur);
-      const toStock = Math.min(amount, space);
-      const toSell = amount - toStock;
-      if (toStock > 0) state.stock[z.id] = cur + toStock;
-      if (toSell > 0) addCoins(getZoneUnitPrice(z) * toSell);
-    } else {
-      state.stock[z.id] = (state.stock[z.id] || 0) + amount;
-    }
+    const cur = state.stock[z.id] || 0;
+    const kept = Math.min(amount, Math.max(0, getReserveFor(z.id) - cur));
+    state.stock[z.id] = cur + kept;
+    if (amount > kept) addCoins(getZoneUnitPrice(z) * (amount - kept));
     if (state.stats.totalCrafted === amount) trackEvent("first_craft", { zone: z.id });
   }
 
@@ -1099,8 +1103,8 @@ window.GameModules.register("core", (GM) => {
           const req = recipeFor(z);
           const ingredients = Object.entries(req);
           if (ingredients.some(([key]) => !state.zones[key].unlocked && !state.stock[key])) continue;
-          if (ingredients.some(([key,n]) => state.stock[key] < n+(reserved[key]||0))) {
-            for (const [key,n] of ingredients) if (n>1 && state.stock[key]<n) reserved[key]=n;
+          if (ingredients.some(([key,n]) => availableStock(key) < n+(reserved[key]||0))) {
+            for (const [key,n] of ingredients) if (n>1 && availableStock(key)<n) reserved[key]=n;
             continue;
           }
           consumeReq(req);
@@ -1196,7 +1200,7 @@ window.GameModules.register("core", (GM) => {
   function sellItem(zoneId, qty) {
     const z = data.getZone(zoneId);
     const cur = state.stock[zoneId] || 0;
-    const sell = Math.min(cur, qty);
+    const sell = Math.min(availableStock(zoneId), qty);
     if (sell <= 0) return;
     state.stock[zoneId] -= sell;
     addCoins(getZoneUnitPrice(z) * sell);
@@ -2364,7 +2368,7 @@ window.GameModules.register("core", (GM) => {
     calcUpgradeCost,
     ensureOrders,
     hasReq,
-    getReserveFor,
+    getReserveFor, availableStock, orderReserve,
     getEconomyStats,
     tapZone,
     unlockZone,

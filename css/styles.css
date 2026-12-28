@@ -2981,6 +2981,7 @@ body::before {
 .sign small {display:block;font-weight:800;font-size:.92em;line-height:1.15}
 .sign i {display:block;height:4px;background:#97633b50;border-radius:4px;overflow:hidden}
 .sign em {display:block;height:100%;background:#42865b;width:0}
+.club-link{display:flex;align-items:center;gap:8px;margin:10px auto;padding:8px 12px;border:1px solid #d5a35b;border-radius:14px;background:#fff3d3cc;color:#5d392b;font-weight:800;box-shadow:0 3px 0 #b97a4c55;cursor:pointer}.club-link img{width:28px;height:28px;object-fit:contain}
 .can-unlock .sign {background:#edffb9}
 .artisan,.porter {position:absolute;width:12cqw;filter:drop-shadow(0 2px 1px #4c231b70)}
 .artisan {left:4%;top:14cqw;z-index:2}
