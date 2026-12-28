@@ -2970,7 +2970,7 @@ body::before {
 }
 
 /* Continuous village map. All coordinates use the landscape's 440-unit grid. */
-#village {position:relative;width:100%;max-width:680px;margin:10px auto 18px;flex:none;isolation:isolate;overflow:hidden;border-radius:22px;background:#b8cd75 center/100% 100%;box-shadow:0 4px 0 #97643d,inset 0 0 18px #503e2b44;container-type:inline-size}
+#village {position:relative;width:100%;max-width:none;margin:4px 0 14px;flex:none;isolation:isolate;overflow:hidden;border-radius:clamp(12px,2vw,24px);background:#b8cd75 center/100% 100%;box-shadow:0 4px 0 #97643d,inset 0 0 18px #503e2b44;container-type:inline-size}
 .plot {position:absolute;width:39%;transform:translateX(-50%)}
 .premises,.artisan {display:block;border:none;background:none;box-shadow:none;padding:0;cursor:pointer;color:#492d25;font:inherit;width:100%}
 .cottage {display:block;width:94%;margin:auto;filter:drop-shadow(0 3px 1px #47342040)}
@@ -3050,6 +3050,16 @@ body::before {
 #village .plot:not(.is-working) .sign{opacity:.9}
 #village .plot.is-working .sign{opacity:1}
 @media (max-width:560px){#status-strip>*{font-size:11px!important;padding-inline:8px!important}#village .sign{font-size:clamp(8px,2.7cqw,12px);padding:3px 5px}}
+@media (max-width:767px){
+  #viewport{padding-inline:6px}
+  #village{width:calc(100% + 12px);margin-left:-6px;margin-right:-6px;border-radius:14px;box-shadow:0 3px 0 #97643d,inset 0 0 14px #503e2b44}
+}
+@media (min-width:768px){
+  #village{width:100%;margin:6px 0 18px;border-radius:20px}
+}
+@media (min-width:1100px){
+  #village{min-height:calc(100dvh - 190px);background-size:100% 100%}
+}
 @media (prefers-reduced-motion:reduce){#village .plot{transition:none}}
 
 
