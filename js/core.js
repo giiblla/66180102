@@ -622,6 +622,9 @@ window.GameModules.register("core", (GM) => {
       } else if (grant.kind === "channel") {
         state.crystals += amount; applied++;
       }
+      if (grant.kind && grant.kind.startsWith("coat_") && Object.hasOwn(coats, grant.kind.slice(5))) {
+        const coat = grant.kind.slice(5); if (!state.coats.includes(coat)) state.coats.push(coat); applied++;
+      }
       state.processedGrants[ticket] = Date.now();
     }
     if (!applied) return { ok:true, applied:0 };
@@ -1669,6 +1672,13 @@ window.GameModules.register("core", (GM) => {
     saveGame(true);
     return true;
   }
+  function grantCoat(id) {
+    if (!Object.hasOwn(coats, id)) return false;
+    if (!state.coats.includes(id)) state.coats.push(id);
+    state.coat = id;
+    saveGame(true);
+    return true;
+  }
   const pets = {cat:0, rabbit:3, fox:5, panda:7};
   function selectPet(id) {
     if (!Object.hasOwn(pets,id)) return false;
@@ -2337,7 +2347,7 @@ window.GameModules.register("core", (GM) => {
     getSeasonalEventState,
     claimSeasonalEventGoal,
     getSeasonalBakeryState,
-    selectTheme, themes, harvestCrystals, get crystalPeriod() { return cycle(); }, phases, improveStage, pets, selectPet, coats, selectCoat, recipeFor, zoneName, addHints, buyHints,
+    selectTheme, themes, harvestCrystals, get crystalPeriod() { return cycle(); }, phases, improveStage, pets, selectPet, coats, selectCoat, grantCoat, recipeFor, zoneName, addHints, buyHints,
     traceRoute, finishRoute, iceHint, iceRouteCount: iceRoutes.length,
     tickSeasonalBakery,
     setSeasonalDistWeight,

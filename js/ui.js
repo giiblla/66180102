@@ -1869,7 +1869,7 @@ window.GameModules.register("ui", (GM) => {
         sdk.openChannel();
           (async () => {
             const result = await sdk.redeemPromo("LAPKI5");
-            if (result && result.ok) { s.crystals += Number(result.crystals || 0); if (result.coat && typeof core.selectCoat === "function") core.selectCoat(result.coat); core.saveGame(true); showToast("✓ " + i18n.t("channel_reward")); openSettings(); }
+            if (result && result.ok) { s.crystals += Number(result.crystals || 0); if (result.coat && typeof core.grantCoat === "function") core.grantCoat(result.coat); core.saveGame(true); showToast("✓ " + i18n.t("channel_reward")); openSettings(); }
             else if (result && result.reason === "channel_subscription_required") showToast(i18n.t("channel_reward_required"));
           })();
       };

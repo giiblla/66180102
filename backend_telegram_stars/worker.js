@@ -409,7 +409,8 @@ async function handlePromo(request, env) {
       env.COMMUNITY.prepare("INSERT INTO players(uid,joined) VALUES(?1,unixepoch()) ON CONFLICT(uid) DO NOTHING").bind(String(auth.userId)),
       env.COMMUNITY.prepare("INSERT INTO rewards(uid,ticket,kind,amount,delivered) VALUES(?1,?2,?3,?4,1)").bind(String(auth.userId), ticket, coupon.kind, coupon.kind === "channel" ? 5 : 0)
     ]);
-    return jsonResponse({ ok: true, kind: coupon.kind, crystals: coupon.kind === "channel" ? 5 : 0 }, 200, env);
+    const coat = coupon.kind.startsWith("coat_") ? coupon.kind.slice(5) : null;
+    return jsonResponse({ ok: true, kind: coupon.kind, crystals: coupon.kind === "channel" ? 5 : 0, coat }, 200, env);
   } catch (err) { return jsonResponse({ error: "Community storage error" }, 500, env); }
 }
 
