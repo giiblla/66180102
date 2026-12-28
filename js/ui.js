@@ -331,8 +331,7 @@ window.GameModules.register("ui", (GM) => {
   }
 
   const themed = z => z.region === 'farm' && core.state.theme !== 'classic';
-  const handmade = new Set(['wheat','milk','fish','rice','bun','cheese','nori','tomato','flour','sugar','egg','herb','sauce','dough','pasta','pizza','veggie','ramen','cake','pie','gelato','matcha','cocoa','berry','sushi','banquet','bento']);
-  const art = z => handmade.has(z.id) ? 'assets/handmade/' + z.id + '.svg' : 'assets/fresh/' + (themed(z) ? core.state.theme : 'classic') + '_' + z.id + '.webp';
+  const art = z => 'assets/fresh/' + (themed(z) ? core.state.theme : 'classic') + '_' + z.id + '.webp';
   const product = z => '<img class="product" alt="" src="' + art(z) + '">';
   const plots = [[105,124],[336,169],[91,301],[322,346],[105,478],[336,523],[91,655],[322,700],[105,832],[336,877],[91,1009],[322,1054],[105,1186],[336,1231],[91,1363],[322,1408],[105,1540],[336,1585],[91,1717],[322,1762],[105,1894],[113,129],[334,176],[92,308],[323,354],[112,480],[343,533]];
   const farmSize = () => data.ZONES.filter(z=>z.region === "farm").length;
