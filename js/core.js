@@ -300,6 +300,8 @@ window.GameModules.register("core", (GM) => {
             hub,
             distWeights,
             nodes,
+            deliveries: Number.isInteger(rb.deliveries) ? Math.min(12, Math.max(0, rb.deliveries)) : 0,
+            medals: Number.isInteger(rb.medals) ? rb.medals & 4095 : 0,
             completedFinale: Boolean(rb.completedFinale)
           };
         }
@@ -1545,6 +1547,76 @@ window.GameModules.register("core", (GM) => {
     }
   }
 
+  const iceRoutes = [
+    {"start":6,"end":5,"star":23,"items":[8],"walls":[4,3,20,24],"limit":4},
+    {"start":15,"end":6,"star":16,"items":[10],"walls":[7,17,0,20],"limit":4},
+    {"start":11,"end":0,"star":18,"items":[3],"walls":[8,23,22,13],"limit":5},
+    {"start":24,"end":4,"star":3,"items":[22],"walls":[6,7,21,18],"limit":5},
+    {"start":6,"end":0,"star":18,"items":[14,4],"walls":[5,16,7,22],"limit":6},
+    {"start":0,"end":22,"star":1,"items":[17,7],"walls":[9,23,11,14],"limit":6},
+    {"start":5,"end":15,"star":0,"items":[1,6],"walls":[14,7,19,10],"limit":7},
+    {"start":11,"end":5,"star":0,"items":[1,7],"walls":[21,18,24,2],"limit":7},
+    {"start":7,"end":3,"star":6,"items":[14,24,1],"walls":[22,12,0,20],"limit":8},
+    {"start":1,"end":0,"star":9,"items":[5,12,7],"walls":[11,8,17,4],"limit":8},
+    {"start":18,"end":2,"star":20,"items":[4,3,1],"walls":[10,19,8,22],"limit":9},
+    {"start":17,"end":10,"star":20,"items":[5,19,22],"walls":[0,16,7,15],"limit":9}
+  ];
+
+  function traceRoute(index, moves) {
+    const route = iceRoutes[index];
+    if (!Number.isInteger(index) || !route || typeof moves !== 'string' || moves.length > route.limit) return null;
+    let position = route.start;
+    const visited = new Set([position]);
+    const delivered = () => position === route.end && route.items.every(item => visited.has(item));
+    for (const move of moves) {
+      const step = { U: -5, D: 5, L: -1, R: 1 }[move];
+      if (!step || delivered()) return null;
+      const from = position;
+      while (true) {
+        const next = position + step;
+        if (next < 0 || next >= 25 || Math.abs(next % 5 - position % 5) > 1 || route.walls.includes(next)) break;
+        position = next;
+        visited.add(position);
+      }
+      if (position === from) return null;
+    }
+    return { route, position, visited, delivered: delivered(), star: visited.has(route.star) };
+  }
+
+  function finishRoute(index, moves) {
+    const game = getSeasonalBakeryState();
+    const result = traceRoute(index, moves);
+    if (!game || game.event.id !== 'newyear_2027' || !result?.delivered) return null;
+    const b = game.bakery;
+    const count = b.deliveries || 0;
+    if (index > count) return null;
+    const first = index === count;
+    const bonus = result.star && !(b.medals & (1 << index));
+    if (!first && !bonus) return null;
+    if (bonus) b.medals |= 1 << index;
+    const reward = (first ? 40 + index * 10 : 0) + (bonus ? 75 : 0);
+    b.snowflakes += reward;
+    let opened = null;
+    if (first) {
+      b.deliveries = count + 1;
+      if (b.deliveries % 2 === 0) {
+        const workshop = game.config.nodes.filter(n => n.floor > 1)[b.deliveries / 2 - 1];
+        const node = b.nodes[workshop.id];
+        if (!node.unlocked) {
+          node.unlocked = true;
+          node.level = 1;
+          opened = workshop;
+        }
+      }
+      if (b.deliveries === iceRoutes.length) {
+        state.unlockedBranches ||= {};
+        state.unlockedBranches[game.event.permanentUnlock.id] = true;
+      }
+    }
+    saveGame(true);
+    return { reward, opened };
+  }
+
   function tickSeasonalBakery(dtSec, dayKey = getTodayKey()) {
     const ev = getActiveSeasonalEvent(dayKey);
     if (!ev || !ev.winterBakery || !state) return null;
@@ -1989,6 +2061,7 @@ window.GameModules.register("core", (GM) => {
     getSeasonalEventState,
     claimSeasonalEventGoal,
     getSeasonalBakeryState,
+    traceRoute, finishRoute,
     tickSeasonalBakery,
     setSeasonalDistWeight,
     applySeasonalDistPreset,

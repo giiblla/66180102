@@ -348,7 +348,7 @@ window.GameModules.register("ui", (GM) => {
     rBar.querySelectorAll("button").forEach(b => {
       b.onclick = () => {
         const reg = b.dataset.reg;
-        if (reg === "winter_greenhouse" && !wgUnlocked) {
+        if (reg === "winter_greenhouse" && !core.isBranchUnlocked(reg)) {
           showToast(i18n.t("wg_locked_toast"));
           return;
         }
@@ -925,6 +925,59 @@ window.GameModules.register("ui", (GM) => {
     return escapeHtml(nDef.icon || "");
   }
 
+  function mountIceMail(container, bakery) {
+    const host = container.querySelector('.ice-mail');
+    const label = key => escapeHtml(i18n.t('ice_' + key));
+    let index = Math.min(11, bakery.deliveries || 0);
+    let moves = '';
+    function draw() {
+      const { route, visited, position, delivered, star } = core.traceRoute(index, moves);
+      const prize = delivered && core.finishRoute(index, moves);
+      const count = bakery.deliveries || 0;
+      const medal = bakery.medals & (1 << index);
+      const cells = Array.from({ length: 25 }, (_, n) => {
+        let icon = '';
+        if (route.walls.includes(n)) icon = '🌲';
+        if (n === route.end) icon = '🐱';
+        if (!visited.has(n) && route.items.includes(n)) icon = '🎁';
+        if (!visited.has(n) && n === route.star) icon = '⭐';
+        if (position === n) icon = '<img src="assets/event/sled.png" alt="🛷">';
+        return `<span class="${visited.has(n) ? 'trail' : ''} ${n === route.end ? 'cat-stop' : ''}">${icon}</span>`;
+      });
+      const controls = [...'LUDR'].map((dir, i) =>
+        `<button data-slide="${dir}" ${core.traceRoute(index, moves + dir) ? '' : 'disabled'}>${'←↑↓→'[i]}</button>`).join('');
+      host.innerHTML = `
+        <div class="ice-heading"><strong>${label('title')} · ${index + 1}/12</strong><span>${label('moves')} ${route.limit - moves.length}</span></div>
+        <p>${label('how')}</p>
+        <div class="ice-grid">${cells.join('')}</div>
+        <div class="ice-heading"><span>🎁 ${route.items.filter(n => visited.has(n)).length}/${route.items.length}</span><span>⭐ ${medal || star ? '✓' : '+75 ❄'}</span></div>
+        ${delivered ? `<strong role="status">${label('done')} ${prize ? '+' + prize.reward + ' ❄' : ''} ${prize?.opened ? '🔓 ' + escapeHtml(nodeDisplayName(prize.opened)) : ''} ${index === 11 ? '🏡 ' + escapeHtml(i18n.t('region_winter_greenhouse')) : ''}</strong>` : `<div class="ice-controls">${controls}</div>`}
+        <div class="ice-controls">
+          <button data-nav="-1" ${index ? '' : 'disabled'}>${label('back')}</button>
+          <button data-nav="0">${label('retry')}</button>
+          <button data-nav="1" ${index < count && index < 11 ? '' : 'disabled'}>${label('next')}</button>
+        </div><p>${label('goal')}</p>`;
+      if (prize) {
+        renderWinterBakeryInto(container, null, false);
+        if (count === 12) {
+          const greenhouse = document.querySelector('[data-reg="winter_greenhouse"]');
+          if (greenhouse) greenhouse.textContent = '🏡 ' + i18n.t('region_winter_greenhouse');
+        }
+      }
+    }
+    host.onclick = e => {
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled) return;
+      if (btn.dataset.slide) moves += btn.dataset.slide;
+      else {
+        index += Number(btn.dataset.nav);
+        moves = '';
+      }
+      draw();
+    };
+    draw();
+  }
+
   function renderWinterBakeryInto(container, selectedNodeId, showHub) {
     if (typeof core.getSeasonalBakeryState !== "function") return;
     const st = core.getSeasonalBakeryState();
@@ -985,6 +1038,7 @@ window.GameModules.register("ui", (GM) => {
             <button type="button" class="btn btn-sm" data-wb-open-goals="1">🎯 ${escapeHtml(i18n.t("wb_events_tab"))}</button>
           </div>
         </div>
+        <section class="ice-mail"></section>
         <div class="wb-layout">
           <div class="wb-map-col">
             <div class="wb-map-wrap">
@@ -1000,6 +1054,7 @@ window.GameModules.register("ui", (GM) => {
         </div>
       `;
 
+      if (ev.id === 'newyear_2027') mountIceMail(container, b);
       // Bind static controls once
       container.querySelectorAll("[data-wb-open-hub]").forEach(btn => {
         btn.onclick = () => renderWinterBakeryInto(container, null, true);
