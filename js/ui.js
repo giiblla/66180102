@@ -724,19 +724,25 @@ window.GameModules.register("ui", (GM) => {
   }
 
   function renderTech(vp) {
+    const intro = document.createElement("div");
+    intro.className = "tech-intro";
+    intro.innerHTML = `<div class="tech-intro-icon">⚙️</div><div><strong>${escapeHtml(i18n.t("nav_tech"))}</strong><span>${escapeHtml(i18n.t("tech_intro_desc"))}</span></div>`;
+    vp.appendChild(intro);
     for (const tDef of data.TECHS) {
       const cur = core.state.tech[tDef.id] || 0;
       const locked = core.state.totalEarned < tDef.gate;
       const maxed = cur >= tDef.max;
       const cost = Math.round(tDef.cost * Math.pow(tDef.mult, cur));
       const c = document.createElement("div");
-      c.className = "list-card";
+      c.className = `list-card tech-card${locked ? " is-locked" : ""}${maxed ? " is-maxed" : ""}`;
+      const progress = Math.min(100, Math.round((cur / tDef.max) * 100));
       c.innerHTML = `
         <div class="list-card-info">
-          <div class="list-card-title">${escapeHtml(locName(tDef))} (${cur}/${tDef.max})</div>
+          <div class="tech-card-head"><div class="list-card-title">${escapeHtml(locName(tDef))}</div><b class="tech-level">${cur}/${tDef.max}</b></div>
+          <div class="tech-progress"><span style="width:${progress}%"></span></div>
           <div class="list-card-sub">${locked ? `${LOCK_HTML} ${core.fmt(tDef.gate)}` : (locDesc(tDef))}</div>
         </div>
-        <button class="btn btn-teal btn-sm" ${locked || maxed || core.state.coins < cost ? "disabled" : ""}>
+        <button class="btn btn-teal btn-sm tech-buy" ${locked || maxed || core.state.coins < cost ? "disabled" : ""}>
           ${maxed ? "MAX" : `${core.fmt(cost)} ${COIN_HTML}`}
         </button>
       `;
