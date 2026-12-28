@@ -1656,8 +1656,6 @@ body::before {
   .market-card, .order-card { align-items:stretch; flex-wrap:wrap; }
   .market-card-actions { width:100%; flex-direction:row; justify-content:flex-end; }
   .order-card .btn { min-width:0; }
-  .wb-node { max-width:92px; font-size:9px; }
-  .wb-node.wb-finale { max-width:132px; }
   #bottom-nav {
     gap: 2px;
     padding-left: 3px;
@@ -2504,4 +2502,11 @@ body::before {
 }
 .channel-btn:active {
   transform: translateY(1px);
+}
+
+@media (max-width: 380px) {
+  .wb-node { min-width:58px; max-width:92px; padding:3px 4px 4px; }
+  .wb-node-finale { min-width:108px; max-width:132px; }
+  .wb-node-name { font-size:8.5px; line-height:1.08; }
+  .wb-node-img { width:30px; height:30px; }
 }
