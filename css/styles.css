@@ -2963,3 +2963,36 @@ body::before {
  @keyframes trot {to{transform:translateY(-3px) rotate(4deg)}}
  @keyframes prowl {0%,10%{left:5%;transform:scaleX(-1)} 45%,49%{left:calc(95% - 44px);transform:scaleX(-1)} 50%,58%{left:calc(95% - 44px);transform:scaleX(1)} 95%,100%{left:5%;transform:scaleX(1)}}
 }
+
+/* Continuous village map. All coordinates use the landscape's 440-unit grid. */
+#village {position:relative;width:100%;max-width:680px;margin:10px auto 18px;flex:none;isolation:isolate;overflow:hidden;border-radius:22px;background:#b8cd75 center/100% 100%;box-shadow:0 4px 0 #97643d,inset 0 0 18px #503e2b44;container-type:inline-size}
+.plot {position:absolute;width:39%;transform:translateX(-50%)}
+.premises,.artisan {display:block;border:none;background:none;box-shadow:none;padding:0;cursor:pointer;color:#492d25;font:inherit;width:100%}
+.cottage {display:block;width:94%;margin:auto;filter:drop-shadow(0 3px 1px #47342040)}
+.unbuilt .cottage {filter:saturate(.25) brightness(.77);opacity:.73}
+.can-unlock .cottage {filter:saturate(.85);opacity:.96}
+.sign {position:relative;display:block;margin:-3% auto 0;background:linear-gradient(#fff5d5,#ffdb98);border:1.6px solid #774326;border-radius:9px;box-shadow:0 2px 0 #90532e;padding:2px 3px;font-size:clamp(10px,2.95cqw,16px);line-height:1.1;width:97%}
+.sign b {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sign small {display:block;font-weight:800;font-size:.92em;line-height:1.15}
+.sign i {display:block;height:4px;background:#97633b50;border-radius:4px;overflow:hidden}
+.sign em {display:block;height:100%;background:#42865b;width:0}
+.can-unlock .sign {background:#edffb9}
+.artisan,.porter {position:absolute;width:12cqw;filter:drop-shadow(0 2px 1px #4c231b70)}
+.artisan {left:4%;top:14cqw;z-index:2}
+.artisan img,.porter img:first-child {display:block;width:100%}
+.porter {pointer-events:none;transform:translate(-50%,-85%);z-index:4}
+.porter .product {position:absolute;right:-12%;bottom:0;width:54%;height:auto;background:#ffedc5;border:1px solid #714125;border-radius:50%}
+.smoke {position:absolute;left:63%;top:1%;width:2cqw;aspect-ratio:1;border-radius:50%;background:#fffae8;opacity:0;pointer-events:none}
+.coat-rack {display:flex;gap:4px;align-items:stretch}
+.coat-rack button {flex:1;min-width:0;background:#fff0ce;border:2px solid #cb955d;border-radius:14px;color:#65361f;font-weight:800;padding:6px 1px;cursor:pointer;font-size:11px;overflow-wrap:anywhere}
+.coat-rack img {display:block;width:100%;max-width:68px;margin:auto}
+.coat-rack [aria-pressed=true] {background:#d2edc3;border-color:#487350}
+.coat-fitting {position:relative;background:#bacc7a url('../assets/village/cherry_bun_scene.webp') center/cover;border-radius:14px;min-height:110px;display:flex;align-items:flex-end;justify-content:space-evenly;padding:8px}
+.coat-fitting img {height:90px;filter:drop-shadow(0 4px 2px #4c231b55)}
+@media (prefers-reduced-motion:no-preference){
+ .is-working .smoke {animation:chimney 3s ease-out infinite}
+ .is-working .artisan img,.coat-fitting img {animation:craft 1.65s ease-in-out infinite;transform-origin:50% 95%}
+ .porter img:first-child {animation:trot .28s ease-in-out infinite alternate}
+ @keyframes chimney {0%{opacity:0}20%{opacity:.8}100%{opacity:0;transform:translate(3cqw,-7cqw) scale(2.4)}}
+ @keyframes craft {0%,60%,100%{transform:rotate(-4deg)}30%,45%{transform:rotate(12deg) scaleY(.88)}}
+}

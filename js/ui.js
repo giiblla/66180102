@@ -333,28 +333,81 @@ window.GameModules.register("ui", (GM) => {
   const themed = z => z.region === 'farm' && core.state.theme !== 'classic';
   const art = z => 'assets/fresh/' + (themed(z) ? core.state.theme : 'classic') + '_' + z.id + '.webp';
   const product = z => '<img class="product" alt="" src="' + art(z) + '">';
+  const plots = [[108,124],[345,171],[90,298],[320,337],[111,461],[351,505],[92,638],[319,685],[109,814],[347,857],[106,1002],[113,129],[334,176],[92,308],[323,354],[112,480],[343,533]];
+  const coatImage = id => `assets/village/${id}.svg`;
   function deliver(z) {
+    const town = $('village');
     const target = $('map-location-' + z.id);
-    if (!target || !target.animate || document.hidden || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const grid = target.parentElement;
-    if (grid.querySelectorAll('.courier').length >= 3) return;
+    if (!town || !target || !target.animate || document.hidden || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (town.querySelectorAll('.porter').length >= 5) return;
     const inputs = Object.keys(core.recipeFor(z));
-    const id = inputs[Number(target.dataset.trip || 0) % inputs.length];
-    target.dataset.trip = Number(target.dataset.trip || 0) + 1;
-    const source = $('map-location-' + id);
-    if (!source) return;
-    const dx = target.offsetLeft - source.offsetLeft, dy = target.offsetTop - source.offsetTop;
+    const trip = Number(target.dataset.trip || 0);
+    const item = data.getZone(inputs[trip % inputs.length]);
+    if (!item) return;
+    target.dataset.trip = trip+1;
+    const source = $('map-location-' + item.id);
+    const start = source ? Number(source.dataset.plot) : -1;
+    const end = Number(target.dataset.plot);
+    const offset = z.region === 'island' ? 11 : 0;
+    const door = i => {
+      const [x,y] = plots[offset+i];
+      return [x+(x<220?30:-30),y-7];
+    };
+    const points = [start<0 ? [220,0] : door(start)];
+    for (let i=Math.max(0,start);i<=end;i++) points.push([220+Math.round(Math.sin(i*1.5)*16),plots[offset+i][1]]);
+    points.push(door(end));
     const runner = document.createElement('span');
-    runner.className = 'courier';
+    runner.className = 'porter';
     runner.setAttribute('aria-hidden','true');
-    runner.style.left = (source.offsetLeft + source.offsetWidth/2 - 22) + 'px';
-    runner.style.top = (source.offsetTop + 43) + 'px';
-    runner.innerHTML = '<img src="assets/cottage/kitten.svg" alt="">' + product(data.ZONES.find(item=>item.id===id));
-    grid.appendChild(runner);
-    const trip = runner.animate([0,.12,.5,.88,1].map(t=>({
-      transform:'translate('+dx*t+'px,'+(dy*t-28*Math.sin(Math.PI*t))+'px)', opacity:t===0 || t===1 ? 0 : 1
-    })),{duration:Math.min(2400,1050+Math.hypot(dx,dy)),easing:'ease-in-out'});
-    trip.onfinish = trip.oncancel = () => runner.remove();
+    runner.innerHTML = `<img alt="" src="${coatImage(core.state.coat)}">`+product(item);
+    town.appendChild(runner);
+    const lengths = [0];
+    for(let i=1;i<points.length;i++) lengths.push(lengths[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));
+    const length = lengths.at(-1);
+    const walk = runner.animate(points.map(([x,y],i)=>({
+      offset:lengths[i]/length, left:x/4.4+'%', top:y*100/Number(town.dataset.height)+'%'
+    })),{duration:Math.min(8500,length*12),easing:'linear'});
+    walk.onfinish = walk.oncancel = () => runner.remove();
+  }
+
+  function renderVillage(vp,list,island) {
+    const s = core.state;
+    const theme = island ? 'island' : s.theme;
+    const h = island ? 648 : 1120;
+    const town = document.createElement('section');
+    town.id = 'village';
+    town.dataset.height = h;
+    town.style.aspectRatio = '440 / '+h;
+    town.style.backgroundImage = 'url(assets/village/'+theme+'.webp)';
+    town.setAttribute('aria-label',i18n.t(island?'region_island':'region_farm'));
+    list.forEach((z,i)=>{
+      const [x,y] = plots[i+(island?11:0)];
+      const zs = s.zones[z.id];
+      const plot = document.createElement('div');
+      plot.id = 'map-location-'+z.id;
+      plot.className = 'plot'+(zs.unlocked?'':' unbuilt');
+      plot.dataset.plot = i;
+      plot.style.left = x/4.4+'%';
+      plot.style.top = (y-120)*100/h+'%';
+      plot.innerHTML = `<button class="premises" type="button">
+        <img class="cottage" src="assets/village/${theme}_${z.id}.webp" alt="">
+        <span class="sign"><b>${escapeHtml(core.zoneName(z.id))}</b>
+        ${zs.unlocked ? `<small>${i18n.t('lvl')} ${zs.level} · ${BOX_HTML} <span id="count-${z.id}">${s.stock[z.id] || 0}</span></small><i><em id="mp-${z.id}"></em></i>` : `<small>${LOCK_HTML} ${core.fmt(z.unlockCost)} ${COIN_HTML}</small>`}</span></button>
+        ${zs.unlocked ? `<span class="smoke"></span><button type="button" class="artisan" aria-label="${escapeHtml(i18n.t('help_cat')+' · '+core.zoneName(z.id))}"><img alt="" src="${coatImage(s.coat)}"></button>`:''}`;
+      plot.querySelector('.premises').onclick = () => {
+        if (zs.unlocked) switchTab('zone',z.id);
+        else if (core.unlockZone(z.id)) showToast('✨ '+core.zoneName(z.id));
+        else showToast(core.fmt(z.unlockCost)+' 💰');
+      };
+      const worker = plot.querySelector('.artisan');
+      if (worker) worker.onclick = () => {
+        if (!core.tapZone(z.id).ok) return showToast(i18n.t('waiting'));
+        if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+          worker.animate?.([{translate:'0 0'},{translate:'0 -14px'},{translate:'0 0'}],320);
+      };
+      town.appendChild(plot);
+    });
+    vp.appendChild(town);
   }
 
   function renderMap(vp) {
@@ -377,9 +430,9 @@ window.GameModules.register("ui", (GM) => {
       const progressLabel = escapeHtml(i18n.t("map_open_zones"));
       const animate = !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
       const hero = document.createElement("div");
-      hero.className = "hero-banner" + (isIsland ? " island-mode" : "");
+      hero.className = "hero-banner village-hero" + (isIsland ? " island-mode" : "");
       const skin = !isIsland && s.theme !== 'classic';
-      if (skin) hero.style.backgroundImage = 'url(assets/fresh/' + s.theme + '_cover.webp)';
+      if (skin) hero.style.backgroundImage = 'url(assets/village/' + s.theme + '_wheat_scene.webp)';
       hero.innerHTML = `
         ${animate && !skin ? `<video class="hero-video-bg" src="assets/${isIsland ? "banquet_island_loop.mp4" : "wheat_field_loop.mp4"}" aria-hidden="true" autoplay loop muted playsinline></video>` : ""}
         <div class="hero-banner-text">
@@ -464,108 +517,7 @@ window.GameModules.register("ui", (GM) => {
       return;
     }
 
-    const grid = document.createElement("div");
-    grid.className = "map-grid" + (isIsland ? " island-grid" : "");
-
-    for (const z of list) {
-      const zs = s.zones[z.id];
-      const ms = core.getMilestoneInfo(zs.level);
-      const zoneStateClass = zs.unlocked ? (zs.isWorking ? " is-working" : (zs.progress >= 1 ? " is-ready" : " is-idle")) : "";
-      const card = document.createElement("div");
-      card.className = "zone-card map-location" + zoneStateClass + (zs.unlocked ? "" : s.coins >= z.unlockCost ? " locked can-unlock" : " locked");
-      card.dataset.zid = z.id;
-      card.id = "map-location-" + z.id;
-      card.setAttribute("role", "button");
-      card.setAttribute("tabindex", "0");
-      card.setAttribute("aria-label", core.zoneName(z.id));
-      card.innerHTML = `
-        ${z.tier === 4 ? `<span class="map-tier4-badge">T4</span>` : ""}
-        ${zs.unlocked && ms.stars > 0 ? `<span class="zone-stars">${STAR_HTML}${ms.stars}</span>` : ""}
-        <div class="zone-cat-badge">${product(z)}</div>
-        <div class="zone-mini-svg">${themed(z) ? `<div class="zone-mini-img-wrap" style="background-image:url(${art(z).replace(".webp","_view.webp")})"></div>` : z.id === "wheat"
-          ? `<div class="zone-mini-img-wrap" style="background-image:url('assets/wheat_field_bg.webp')"></div>`
-          : FARM_ART_ZONES.has(z.id)
-          ? `<div class="zone-mini-img-wrap" style="background-image:url('assets/zone_${z.id}.webp')"></div>`
-          : ISLAND_ART_ZONES.has(z.id)
-          ? `<div class="zone-mini-img-wrap" style="background-image:url('assets/zone_${z.id}.webp')"></div>`
-          : svg.miniScene(z)}</div>
-        <div class="zone-card-title">
-          <span>${escapeHtml(core.zoneName(z.id))}</span>
-          <span>${zs.unlocked ? i18n.t("lvl") + zs.level : LOCK_HTML}</span>
-        </div>
-        <div class="zone-card-sub">
-          ${zs.unlocked
-            ? `${COIN_HTML} ${core.fmt(core.getZoneUnitPrice(z))} · ${BOX_HTML} <b id="count-${z.id}">${s.stock[z.id] || 0}</b>`
-            : `${i18n.t("unlock")}: ${core.fmt(z.unlockCost)} ${COIN_HTML}`}
-        </div>
-        ${zs.unlocked ? `<div class="pbar"><div class="pbar-fill" id="mp-${z.id}"></div></div>` : ""}
-      `;
-      const activateCard = () => {
-        if (zs.unlocked) {
-          switchTab("zone", z.id);
-        } else if (core.unlockZone(z.id)) {
-          showToast(`✨ ${escapeHtml(core.zoneName(z.id))}!`);
-        } else {
-          showToast(`${core.fmt(z.unlockCost)} 💰`);
-        }
-      };
-      if (zs.unlocked) {
-        const helper = document.createElement('button');
-        helper.type = 'button';
-        helper.className = 'roaming-cat';
-        helper.title = i18n.t('help_cat') + ' · ' + core.zoneName(z.id);
-        helper.style.animationDelay = '-' + (grid.children.length*1.7) + 's';
-        helper.innerHTML = '<img src="assets/cottage/kitten.svg" alt="">';
-        helper.onkeydown = e => e.stopPropagation();
-        helper.onclick = e => {
-          e.stopPropagation();
-          const result = core.tapZone(z.id);
-          if (!result.ok) return showToast(i18n.t('waiting'));
-          if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-            helper.querySelector('img').animate?.([{translate:'0 0'},{translate:'0 -14px'},{translate:'0 0'}],320);
-        };
-        card.querySelector('.zone-mini-svg').appendChild(helper);
-      }
-      card.onclick = activateCard;
-      card.onkeydown = (e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); activateCard(); }
-      };
-      grid.appendChild(card);
-    }
-    if (typeof core.isBranchUnlocked === "function" && core.isBranchUnlocked("winter_greenhouse")) {
-      const wg = document.createElement("div");
-      wg.className = "zone-card";
-      wg.style.background = "linear-gradient(180deg,#f0fdf4,#dcfce7)";
-      wg.style.borderColor = "#166534";
-      wg.innerHTML = `
-        <div class="zone-card-title" style="color:#14532d;">
-          <span>🏡 ${escapeHtml(i18n.getLang() === "en" ? "Winter Greenhouse" : (i18n.getLang() === "tr" ? "Kış Serası" : "Зимняя теплица"))}</span>
-          <span class="reward-badge-claimed">✓ ${escapeHtml(i18n.t("wb_branch_open"))}</span>
-        </div>
-        <div class="zone-card-sub" style="color:#166534;">${escapeHtml(i18n.t("wb_branch_reward"))}</div>
-      `;
-      grid.appendChild(wg);
-    }
-    if (!isIsland) {
-      const teaser = document.createElement("div");
-      teaser.className = "zone-card island-teaser-card";
-      teaser.setAttribute("role", "button");
-      teaser.setAttribute("tabindex", "0");
-      teaser.setAttribute("aria-label", i18n.t("region_island"));
-      teaser.innerHTML = `
-        <div class="zone-mini-svg"><div class="zone-mini-img-wrap" style="background-image:url('assets/banquet_island.webp')"></div></div>
-        <div class="zone-card-title">
-          <span>${i18n.t("region_island")}</span>
-          <span>→</span>
-        </div>
-        <div class="zone-card-sub">${i18n.t("island_sub")}</div>
-      `;
-      const openIsland = () => { s.activeMapRegion = "island"; core.saveGame(); renderViewport(); };
-      teaser.onclick = openIsland;
-      teaser.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openIsland(); } };
-      grid.appendChild(teaser);
-    }
-    vp.appendChild(grid);
+    renderVillage(vp,list,isIsland);
   }
 
   function renderZone(vp, zoneId) {
@@ -581,7 +533,7 @@ window.GameModules.register("ui", (GM) => {
         <strong>${product(z)} ${escapeHtml(core.zoneName(z.id))}</strong>
         <span class="badge">${i18n.t("lvl")} ${zs.level} / ${ms.maxed ? "MAX" : ms.next}</span>
       </div>
-      <div class="scene-stage" id="z-stage">${themed(z) ? `<div class="art-stage-contain" style="background-image:url(${art(z).replace(".webp","_view.webp")})"><span class="art-stage-badge">${i18n.t("tap_boost")}</span><div class="stage-cat-pip" id="sc-worker-cat"><img class="friend" src="assets/fresh/${core.state.pet}.webp" alt=""></div></div>` : z.id === "wheat"
+      <div class="scene-stage" id="z-stage">${themed(z) ? `<div class="art-stage-contain" style="background-image:url(${'assets/village/'+core.state.theme+'_'+z.id+'_scene.webp'})"><span class="art-stage-badge">${i18n.t("tap_boost")}</span><div class="stage-cat-pip" id="sc-worker-cat"><img class="friend" src="${coatImage(core.state.coat)}" alt=""></div></div>` : z.id === "wheat"
         ? `<div class="art-stage-contain" style="background-image:url('assets/wheat_field_bg.webp')"><span class="art-stage-badge">✨ ${i18n.t("tap_boost")}</span><div class="stage-cat-pip" id="sc-worker-cat"><video src="${getCatVideoForZone(z.id)}" autoplay loop muted playsinline></video></div></div>`
         : FARM_ART_ZONES.has(z.id)
         ? `<div class="art-stage-framed"><div class="art-stage-blur" style="background-image:url('assets/zone_${z.id}.webp')"></div><img class="art-stage-fg" src="assets/zone_${z.id}.webp" alt="" /><span class="art-stage-badge">✨ ${i18n.t("tap_boost")}</span><div class="stage-cat-pip" id="sc-worker-cat"><video src="${getCatVideoForZone(z.id)}" autoplay loop muted playsinline></video></div></div>`
@@ -1515,6 +1467,28 @@ window.GameModules.register("ui", (GM) => {
         const owned = s.pets.includes(id);
         return `<button class="theme-option" data-pet="${id}" ${s.pet===id || (!owned && price>s.crystals)?'disabled':''}><span><img class="product" src="assets/fresh/${id}.webp" alt=""> ${i18n.t('fresh_'+id)}</span><b>${s.pet===id?'✓':owned?i18n.t('moon_equip'):price+' ◆'}</b></button>`;
       }).join('')}`;
+    const wardrobe = document.createElement('section');
+    wardrobe.className = 'moon-options';
+    wardrobe.innerHTML = `<strong>${i18n.t('coat_title')}</strong>
+      <div class="coat-fitting"><img alt=""><button type="button" class="btn btn-amber"></button></div>
+      <div class="coat-rack">${Object.keys(core.coats).map(id=>`<button type="button" data-coat="${id}"><img src="${coatImage(id)}" alt="">${i18n.t('coat_'+id)}</button>`).join('')}</div>`;
+    panel.querySelector('small').after(wardrobe);
+    function preview(id) {
+      const owned = s.coats.includes(id);
+      wardrobe.querySelector('.coat-fitting img').src = coatImage(id);
+      const action = wardrobe.querySelector('.coat-fitting button');
+      action.textContent = s.coat===id ? '✓ '+i18n.t('coat_'+id) : owned ? i18n.t('moon_equip') : i18n.t('coat_buy')+' · '+core.coats[id]+' ◆';
+      action.disabled = s.coat===id || (!owned && s.crystals<core.coats[id]);
+      action.onclick = () => {
+        if (!core.selectCoat(id)) return;
+        renderViewport(); updateHeader(); panel.remove(); mountThemes();
+      };
+      wardrobe.querySelectorAll('[data-coat]').forEach(btn=>{
+        btn.setAttribute('aria-pressed',String(btn.dataset.coat===id));
+        btn.onclick = () => preview(btn.dataset.coat);
+      });
+    }
+    preview(s.coat);
     $('modal-body').prepend(panel);
     panel.querySelectorAll('[data-skin],[data-pet]').forEach(btn => btn.onclick = () => {
       if (!(btn.dataset.pet ? core.selectPet(btn.dataset.pet) : core.selectTheme(btn.dataset.skin))) return;

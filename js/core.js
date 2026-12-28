@@ -138,7 +138,7 @@ window.GameModules.register("core", (GM) => {
         weeklyClaimedDay: ""
       },
       bonusPasses: 0, crystals: 0, hints: 0, crystalSince: 0, mailAwards: 0,
-      stages: [0,0,0], pet: 'cat', pets: ['cat'], theme: 'classic', themes: ['classic'],
+      coat: 'ginger', coats: ['ginger'], stages: [0,0,0], pet: 'cat', pets: ['cat'], theme: 'classic', themes: ['classic'],
       unlockedBranches: {},
       eventProgress: {},
       onboardStep: 1,
@@ -355,6 +355,8 @@ window.GameModules.register("core", (GM) => {
     }
     s.mailAwards = Math.min(2, s.mailAwards);
     s.stages = s.stages.map((_,i) => [1,2,3].includes(raw.stages?.[i]) ? raw.stages[i] : 0);
+    s.coats = Object.keys(coats).filter(id => id === 'ginger' || (Array.isArray(raw.coats) && raw.coats.includes(id)));
+    if (s.coats.includes(raw.coat)) s.coat = raw.coat;
     s.pets = Object.keys(pets).filter(id => id === 'cat' || (Array.isArray(raw.pets) && raw.pets.includes(id)));
     if (s.pets.includes(raw.pet)) s.pet = raw.pet;
     s.themes = Object.keys(themes).filter(id => id === 'classic' || (Array.isArray(raw.themes) && raw.themes.includes(id)));
@@ -1597,6 +1599,18 @@ window.GameModules.register("core", (GM) => {
   function zoneName(id) {
     return i18n.t((recipes[state.theme] && data.ZONES.some(z => z.id === id && z.region === 'farm') ? 'fresh_' + state.theme + '_' : 'zones.') + id);
   }
+  const coats = {ginger:0, scout:4, baker:6, wizard:8};
+  function selectCoat(id) {
+    if (!Object.hasOwn(coats,id)) return false;
+    if (!state.coats.includes(id)) {
+      if (state.crystals < coats[id]) return false;
+      state.crystals -= coats[id];
+      state.coats.push(id);
+    }
+    state.coat = id;
+    saveGame(true);
+    return true;
+  }
   const pets = {cat:0, rabbit:3, fox:5, panda:7};
   function selectPet(id) {
     if (!Object.hasOwn(pets,id)) return false;
@@ -2264,7 +2278,7 @@ window.GameModules.register("core", (GM) => {
     getSeasonalEventState,
     claimSeasonalEventGoal,
     getSeasonalBakeryState,
-    selectTheme, themes, harvestCrystals, get crystalPeriod() { return cycle(); }, phases, improveStage, pets, selectPet, recipeFor, zoneName, addHints, buyHints,
+    selectTheme, themes, harvestCrystals, get crystalPeriod() { return cycle(); }, phases, improveStage, pets, selectPet, coats, selectCoat, recipeFor, zoneName, addHints, buyHints,
     traceRoute, finishRoute, iceHint, iceRouteCount: iceRoutes.length,
     tickSeasonalBakery,
     setSeasonalDistWeight,
