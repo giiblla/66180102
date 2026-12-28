@@ -347,6 +347,13 @@ window.GameModules.register("ui", (GM) => {
   const plots = [[105,124],[336,169],[91,301],[322,346],[105,478],[336,523],[91,655],[322,700],[105,832],[336,877],[91,1009],[322,1054],[105,1186],[336,1231],[91,1363],[322,1408],[105,1540],[336,1585],[91,1717],[322,1762],[105,1894],[113,129],[334,176],[92,308],[323,354],[112,480],[343,533]];
   const farmSize = () => data.ZONES.filter(z=>z.region === "farm").length;
   const coatImage = id => `assets/village/${id}_work.svg`;
+  // Each pair of lots shares one street on the original 440-unit artwork.
+  function streetPoint(i, island, lanes) {
+    const lane = Math.floor(i / 2) % lanes;
+    const row = Math.floor(i / (2 * lanes)) * 2 + i % 2;
+    const [x,y] = plots[row + (island ? farmSize() : 0)];
+    return [lane * 440 + x, y, lane * 440 + 220 + Math.round(Math.sin(row * 1.5)*16)];
+  }
   function deliver(z) {
     const town = $('village');
     const target = $('map-location-' + z.id);
@@ -360,14 +367,20 @@ window.GameModules.register("ui", (GM) => {
     const source = $('map-location-' + item.id);
     const start = source ? Number(source.dataset.plot) : -1;
     const end = Number(target.dataset.plot);
-    const offset = z.region === 'island' ? farmSize() : 0;
-    const door = i => {
-      const [x,y] = plots[offset+i];
-      return [x+(x<220?30:-30),y-7];
-    };
-    const points = [start<0 ? [220,0] : door(start)];
-    for (let i=Math.max(0,start);i<=end;i++) points.push([220+Math.round(Math.sin(i*1.5)*16),plots[offset+i][1]]);
-    points.push(door(end));
+    const lanes = Number(town.dataset.lanes);
+    const point = i => streetPoint(i,z.region === 'island',lanes);
+    const [x,y,road] = point(end);
+    const [sx,sy,from] = start < 0 ? [road,0,road] : point(start);
+    const points = [[sx+(sx<from?30:-30),sy-7],[from,sy]];
+    if (Math.abs(from-road)>220) points.push([from,12],[road,12]);
+    else if(start>=0) {
+      const step = start<end ? 1 : -1;
+      for(let j=start+step;j!==end && start!==end;j+=step){
+        const [,py,px]=point(j);
+        if(Math.abs(px-road)<220) points.push([px,py]);
+      }
+    }
+    points.push([road,y],[x+(x<road?30:-30),y-7]);
     const runner = document.createElement('span');
     runner.className = 'porter';
     runner.setAttribute('aria-hidden','true');
@@ -377,7 +390,7 @@ window.GameModules.register("ui", (GM) => {
     for(let i=1;i<points.length;i++) lengths.push(lengths[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));
     const length = lengths.at(-1);
     const walk = runner.animate(points.map(([x,y],i)=>({
-      offset:lengths[i]/length, left:x/4.4+'%', top:y*100/Number(town.dataset.height)+'%'
+      offset:lengths[i]/length, left:x/(4.4*lanes)+'%', top:y*100/Number(town.dataset.height)+'%'
     })),{duration:Math.min(8500,length*12),easing:'linear'});
     walk.oncancel = () => runner.remove();
     walk.onfinish = () => {
@@ -392,6 +405,7 @@ window.GameModules.register("ui", (GM) => {
     };
   }
 
+  let villageObserver;
   function renderVillage(vp,list,island) {
     const s = core.state;
     const theme = island ? 'island' : s.theme;
@@ -432,6 +446,29 @@ window.GameModules.register("ui", (GM) => {
       town.appendChild(plot);
     });
     vp.appendChild(town);
+    const layout = () => {
+      const lanes = Math.min(island ? 3 : 5, Math.max(1,Math.floor(town.clientWidth / (island ? 460 : 365))));
+      if (+town.dataset.lanes === lanes) return;
+      town.querySelectorAll('.porter').forEach(el=>el.remove());
+      const rows = Math.ceil(list.length/(2*lanes));
+      const height = lanes===1 ? h : (rows-1)*177+264;
+      town.dataset.lanes = lanes;
+      town.dataset.height = height;
+      town.style.setProperty('--lanes', lanes);
+      town.style.aspectRatio = (440*lanes)+' / '+height;
+      town.style.backgroundSize = (100/lanes)+'% '+(100*h/height)+'%';
+      town.querySelectorAll('.plot').forEach((el,i)=>{
+        const [x,y]=streetPoint(i,island,lanes);
+        el.style.left = x/(4.4*lanes)+'%';
+        el.style.top = (y-120)*100/height+'%';
+      });
+    };
+    layout();
+    villageObserver?.disconnect();
+    if(window.ResizeObserver){
+      villageObserver = new ResizeObserver(layout);
+      villageObserver.observe(town);
+    }
   }
 
   function renderMap(vp) {
@@ -2087,7 +2124,4 @@ window.GameModules.register("ui", (GM) => {
 
   return { boot, escapeHtml };
 });
-
-
-
 
