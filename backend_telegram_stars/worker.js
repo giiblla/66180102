@@ -872,6 +872,44 @@ function avg(values) {
   return Math.round(sum / values.length);
 }
 
+// Optional panels fail independently. Only aggregated figures reach the browser.
+async function communityStats(db, since) {
+  if (!db) return null;
+  try {
+    const [players, rewards] = await db.batch([
+      db.prepare('SELECT count(*) AS joined,count(inviter) AS invited,coalesce(sum(qualified),0) AS qualified FROM players WHERE joined>=?').bind(since),
+      db.prepare("SELECT kind,count(*) AS issued,count(delivered) AS delivered FROM rewards WHERE created>=? GROUP BY kind ORDER BY issued DESC").bind(since)
+    ]);
+    return {...players.results[0], rewards:rewards.results};
+  } catch { return null; }
+}
+
+async function salesStats(kv, since) {
+  if (!kv?.list) return null;
+  try {
+    const page=await kv.list({prefix:'charge:',limit:1000});
+    if (!page.list_complete) return null; // never report a truncated total
+    const sales={stars:0,refunds:0,orders:0,buyers:0,products:{}};
+    const buyers=new Set();
+    for(let i=0;i<page.keys.length;i+=100){
+      const keys=page.keys.slice(i,i+100).map(k=>k.name);
+      const records=await kv.get(keys,'json');
+      for(const key of keys){
+        const row=records.get(key);
+        if(!row || row.currency!=='XTR'||!Number.isFinite(row.totalAmount)) return null;
+        if(!(Date.parse(row.createdAt)>=since)) continue;
+        sales.orders++;
+        sales.stars+=row.totalAmount;
+        if(row.refunded) sales.refunds+=row.totalAmount;
+        buyers.add(row.userId);
+        if(Object.hasOwn(PRODUCTS,row.productId)) sales.products[row.productId]=(sales.products[row.productId]||0)+1;
+      }
+    }
+    sales.buyers=buyers.size;
+    return sales;
+  }catch{return null;}
+}
+
 async function handleStats(request, url, env) {
   const auth = checkStatsAuth(request, url, env);
   if (!auth.ok) return jsonResponse({ ok: false, error: auth.error }, auth.status, env);
@@ -903,7 +941,7 @@ async function handleStats(request, url, env) {
     iap_grant: 0
   };
   let d1Returns = 0;
-  const byDay = [];
+  const byDay = [], activity=[];
 
   try {
     for (const day of dayKeys) {
@@ -913,6 +951,8 @@ async function handleStats(request, url, env) {
         try { parsed = JSON.parse(raw); } catch (_) {}
       }
       const stats = normalizeDayStats(parsed, day);
+      const limited=stats.cids.length>=MAX_CIDS_PER_DAY;
+      activity.push(parsed && !limited ? new Set(stats.cids) : null);
       for (const h of stats.cids) allCids.add(h);
       for (let hr = 0; hr < 24; hr++) byHour[hr] += stats.hours[hr] || 0;
 
@@ -934,7 +974,8 @@ async function handleStats(request, url, env) {
       }
 
       byDay.push({
-        date: day,
+        date: day, available:!!parsed, limited:limited || dayDurs.length>=MAX_SESSIONS_PER_DAY,
+        sessions:dayDurs.length, upgrades:stats.counts.upgrade||0, unlocks:stats.counts.zone_unlock||0,
         opens: stats.counts.open || 0,
         uniquePlayers: stats.cids.length,
         avgDurationSec: avg(dayDurs),
@@ -947,9 +988,25 @@ async function handleStats(request, url, env) {
     return jsonResponse({ ok: false, error: "Storage error" }, 500, env);
   }
 
+  // Active-day cohorts. The current UTC day is still incomplete.
+  const returns=[1,7,30].map(lag=>{
+    let base=0, back=0;
+    activity.forEach((start,i)=>{
+      const end=activity[i+lag];
+      if(!start?.size || !end || i+lag>=days-1) return;
+      let hits=0;
+      for(const id of start) if(end.has(id)) hits++;
+      byDay[i]['d'+lag]=hits/start.size;
+      base+=start.size;
+      back+=hits;
+    });
+    return {lag,base,back};
+  });
+  const since=Date.parse(dayKeys[0]);
+  const [community,sales]=await Promise.all([communityStats(env.COMMUNITY,since/1000),salesStats(env.PAYMENTS,since)]);
   return jsonResponse({
     ok: true,
-    days,
+    days, returns, community, sales,
     generatedAt: new Date().toISOString(),
     totals: {
       opens: funnel.open,
@@ -1012,6 +1069,10 @@ const DASHBOARD_HTML = `<!doctype html>
   .err { color:#b9382c; font-size:13px; margin-top:8px; }
   .ok { color:var(--muted); font-size:12px; margin-top:8px; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .insights { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; }
+  .insight { border:1px solid var(--line); border-radius:11px; padding:11px; background:#fffaf4; }
+  .insight b { display:block; font-size:18px; margin-top:3px; }
+  table { width:100%; border-collapse:collapse; font-size:12px; } th,td { padding:8px 6px; border-bottom:1px solid var(--line); text-align:right; } th:first-child,td:first-child { text-align:left; } th { color:var(--muted); font-weight:600; }
   @media (max-width:720px) { .grid2 { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -1065,6 +1126,9 @@ const DASHBOARD_HTML = `<!doctype html>
         <div id="chart-funnel"></div>
       </div>
     </div>
+    <div class="card"><h2>Качество и конверсии <small>расчёт по текущему периоду</small></h2><div id="insights" class="insights"></div></div>
+    <div class="card"><h2>Детализация по дням</h2><div style="overflow-x:auto"><table><thead><tr><th>Дата</th><th>Игроки</th><th>Открытия</th><th>Средняя сессия</th><th>Реклама</th><th>Покупки</th></tr></thead><tbody id="day-table"></tbody></table></div></div>
+    <div class="grid2"><div class="card"><h2>Возвраты по когортам</h2><div id="chart-returns"></div></div><div class="card"><h2>Продажи Stars</h2><div id="sales-panel"></div></div></div>
   </div>
 </div>
 <script>
@@ -1210,6 +1274,13 @@ const DASHBOARD_HTML = `<!doctype html>
       row.appendChild(el("div", "num", String(val)));
       funEl.appendChild(row);
     });
+
+    var insights = document.getElementById("insights"); insights.innerHTML = "";
+    var safe = function(a,b){ return b ? Math.round((a/b)*100) + "%" : "—"; };
+    [["Активация до первого тапа",safe(fn.first_tap,fn.open)], ["До первого крафта",safe(fn.first_craft,fn.open)], ["До улучшения",safe(fn.upgrade,fn.open)], ["D1 возврат",safe(t.d1Returns,t.uniquePlayers)], ["Реклама на игрока",t.uniquePlayers ? (Number(t.adWatches||0)/t.uniquePlayers).toFixed(2) : "—"], ["Покупки на игрока",t.uniquePlayers ? (Number(t.iapGrants||0)/t.uniquePlayers).toFixed(2) : "—"]].forEach(function(x){var n=el("div","insight");n.appendChild(el("span","lbl",x[0]));n.appendChild(el("b","",String(x[1])));insights.appendChild(n);});
+    var table=document.getElementById("day-table"); table.innerHTML=""; (data.byDay||[]).slice().reverse().forEach(function(d){var tr=document.createElement("tr");[d.date,d.uniquePlayers||0,d.opens||0,fmtDur(d.avgDurationSec),d.adWatches||0,d.iapGrants||0].forEach(function(v){var td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});table.appendChild(tr);});
+    var ret=document.getElementById("chart-returns"); ret.innerHTML=""; (data.returns||[]).forEach(function(r){var row=el("div","hrow");row.appendChild(el("div","", "D"+r.lag));var tr=el("div","track"),fl=el("div","fill g");fl.style.width=(r.base?Math.round(r.back/r.base*100):0)+"%";tr.appendChild(fl);row.appendChild(tr);row.appendChild(el("div","num",r.base?Math.round(r.back/r.base*100)+"%":"—"));ret.appendChild(row);});
+    var sales=document.getElementById("sales-panel"), sl=data.sales; sales.innerHTML=""; if(sl){[["Stars",sl.stars||0],["Заказов",sl.orders||0],["Покупателей",sl.buyers||0],["Возвраты",sl.refunds||0]].forEach(function(x){var n=el("div","insight");n.appendChild(el("span","lbl",x[0]));n.appendChild(el("b","",String(x[1])));sales.appendChild(n);});}else sales.appendChild(el("div","ok","Продажи недоступны для текущего периода"));
 
     setStatus("Обновлено: " + new Date(data.generatedAt || Date.now()).toLocaleString("ru-RU"), false);
   }
