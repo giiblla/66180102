@@ -562,6 +562,19 @@ window.GameModules.register("sdk", (GM) => {
     } catch (_) { return { ok:false, reason:"network" }; }
   }
 
+  async function syncCommunity(startParam) {
+    if (PLATFORM !== "telegram" || !hasStarsBackend() || !tg) return { ok:false, reason:"unavailable" };
+    try {
+      const resp = await fetch(starsEndpoint("/promo"), { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ initData:tg.initData || "", action:"sync", startParam:String(startParam || getStartParam() || "") }) });
+      const data = await resp.json();
+      return resp.ok ? data : { ok:false, reason:"http_"+resp.status };
+    } catch (_) { return { ok:false, reason:"network" }; }
+  }
+  async function ackCommunity(ids) {
+    if (PLATFORM !== "telegram" || !hasStarsBackend() || !tg) return {ok:false,reason:"unavailable"};
+    try { const resp=await fetch(starsEndpoint("/promo"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData:tg.initData||"",action:"community_ack",ids})}); return await resp.json(); } catch (_) { return {ok:false,reason:"network"}; }
+  }
+
   async function ackGrants(chargeIds) {
     if (PLATFORM !== "telegram" || !hasStarsBackend() || !tg) return { ok: false, reason: "unavailable" };
     if (!Array.isArray(chargeIds) || !chargeIds.length) return { ok: true, acked: 0 };
@@ -778,7 +791,7 @@ ${shareUrl}` : shareText);
     isTelegram: () => PLATFORM === "telegram",
     hasStarsBackend,
     claimGrants,
-    redeemPromo,
+    redeemPromo, syncCommunity, ackCommunity,
     ackGrants,
     getPlatform: () => PLATFORM,
     getPlatformLang: () => platformLang,

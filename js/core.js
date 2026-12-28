@@ -608,6 +608,30 @@ window.GameModules.register("core", (GM) => {
     return { ok: true, applied, acked: acked.acked || 0 };
   }
 
+  async function syncCommunity() {
+    if (!sdk || typeof sdk.syncCommunity !== "function") return { ok:false, applied:0 };
+    const res = await sdk.syncCommunity(typeof sdk.getStartParam === "function" ? sdk.getStartParam() : "");
+    if (!res || !res.ok || !Array.isArray(res.pending)) return { ok:false, applied:0 };
+    let applied = 0;
+    for (const grant of res.pending) {
+      const ticket = "community:" + String(grant.id || "");
+      if (state.processedGrants[ticket]) continue;
+      const amount = Math.max(0, Math.floor(Number(grant.amount) || 0));
+      if (grant.kind === "invitee" || grant.kind === "inviter") {
+        state.goldenPaws += amount; state.totalGoldenPaws += amount; applied++;
+      } else if (grant.kind === "channel") {
+        state.crystals += amount; applied++;
+      }
+      state.processedGrants[ticket] = Date.now();
+    }
+    if (!applied) return { ok:true, applied:0 };
+    const saved = await saveGame(true);
+    if (!saved || saved.written !== true) return { ok:false, applied, reason:"cloud_not_saved" };
+    const ids = res.pending.filter(g => state.processedGrants["community:"+g.id]).map(g=>g.id);
+    const ack = typeof sdk.ackCommunity === "function" ? await sdk.ackCommunity(ids) : {ok:false};
+    return { ok:ack.ok === true, applied, acked:ack.acked || 0 };
+  }
+
   // Acknowledge only after the current save (including processedGrants) is durably
   // written to Telegram CloudStorage. If the cloud write fails, the server keeps
   // the grant and the next sync retries; local processedGrants prevents double grants.
@@ -2302,6 +2326,7 @@ window.GameModules.register("core", (GM) => {
     grantPurchase,
     applyGrants,
     syncGrants,
+    syncCommunity,
     ackProcessedGrants,
     maybeSubmitScore,
     getLastScoreSubmitAt: () => lastScoreSubmitAt,

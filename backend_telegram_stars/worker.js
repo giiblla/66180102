@@ -365,6 +365,28 @@ async function handlePromo(request, env) {
   try { body = await request.json(); } catch (_) { return jsonResponse({ error: "Invalid JSON" }, 400, env); }
   const auth = await verifyTelegramInitData(body && body.initData, env.BOT_TOKEN, 86400);
   if (!auth.ok) return jsonResponse({ error: "Invalid initData signature" }, 403, env);
+  if (body && body.action === "sync") {
+    try {
+      const uid = String(auth.userId);
+      const start = String(body.startParam || "");
+      const inviter = /^ref_([1-9][0-9]{0,15})$/.exec(start)?.[1] || null;
+      await env.COMMUNITY.batch([
+        env.COMMUNITY.prepare("INSERT OR IGNORE INTO players(uid,joined,inviter) VALUES(?1,unixepoch(),?2)").bind(uid, inviter && inviter !== uid ? inviter : null),
+        env.COMMUNITY.prepare("INSERT OR IGNORE INTO rewards(uid,ticket,kind,amount) SELECT ?1,'invitee:'||?1,'invitee',3 FROM players WHERE uid=?1 AND inviter IS NOT NULL").bind(uid, uid),
+        env.COMMUNITY.prepare("INSERT OR IGNORE INTO rewards(uid,ticket,kind,amount) SELECT inviter,'inviter:'||uid,'inviter',3 FROM players WHERE uid=?1 AND inviter IS NOT NULL AND joined + 600 <= unixepoch()").bind(uid)
+      ]);
+      const pending = await env.COMMUNITY.prepare("SELECT rowid AS id, kind, amount FROM rewards WHERE uid=?1 AND delivered IS NULL ORDER BY rowid LIMIT 50").bind(uid).all();
+      const stats = await env.COMMUNITY.prepare("SELECT COUNT(*) AS invited, COALESCE(SUM(qualified),0) AS qualified FROM players WHERE inviter=?1").bind(uid).first();
+      return jsonResponse({ ok: true, pending: pending.results || [], stats: stats || { invited: 0, qualified: 0 } }, 200, env);
+    } catch (_) { return jsonResponse({ ok: false, reason: "community_unavailable" }, 503, env); }
+  }
+  if (body && body.action === "community_ack") {
+    try {
+      const ids = Array.isArray(body.ids) ? body.ids.filter(Number.isInteger).slice(0,50) : [];
+      if (ids.length) await env.COMMUNITY.prepare("UPDATE rewards SET delivered=unixepoch() WHERE uid=?1 AND rowid IN (" + ids.map(()=>"?").join(",") + ")").bind(String(auth.userId), ...ids).run();
+      return jsonResponse({ ok:true, acked:ids.length },200,env);
+    } catch (_) { return jsonResponse({ok:false,reason:"community_unavailable"},503,env); }
+  }
   const code = String(body && body.code || "").trim().toUpperCase();
   if (!/^[A-Z0-9_-]{3,32}$/.test(code)) return jsonResponse({ ok: false, reason: "invalid" }, 200, env);
   const ticket = `${code}:${auth.userId}`;

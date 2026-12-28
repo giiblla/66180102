@@ -205,6 +205,9 @@
       // Recover any purchases confirmed by the Telegram webhook while the game was closed
       // or on another device. Failures are non-fatal and never block the game.
       try {
+        if (core && typeof core.syncCommunity === "function") await core.syncCommunity();
+      } catch (err) { log("WARN", "Community sync skipped", err); }
+      try {
         if (core && typeof core.syncGrants === "function" && typeof sdk.claimGrants === "function") {
           const sync = await core.syncGrants();
           if (sync && sync.ok) log("INFO", `Applied ${sync.applied} server-confirmed purchase grant(s).`);
