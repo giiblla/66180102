@@ -22,7 +22,7 @@ function loadGame(search = "") {
     console, Math, Date, JSON, Number, String, Boolean, Array, Object, RegExp, Error,
     URLSearchParams,
     setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1, clearInterval: () => {},
-    requestAnimationFrame: () => 1,
+    requestAnimationFrame: fn => { ctx.frame = fn; return 1; },
     navigator: { language: "ru" },
     localStorage: ls,
     document: { hidden: false, addEventListener: () => {}, getElementById: () => null },
@@ -314,8 +314,6 @@ test('Ice Mail: normal and star paths, replay safety, unlocks and migration', ()
   assert.equal(restored.crystals, 20);
 });
 
-console.log(`\nEvents tests: ${passed} pass, 0 fail`);
-
 test('Workshop keeps phase progress and companions through migration', () => {
   const {core} = loadGame('?event=newyear_2027');
   const s = core.state;
@@ -335,3 +333,45 @@ test('Workshop keeps phase progress and companions through migration', () => {
   assert.equal(restored.pet,'fox');
   assert.equal(restored.stages.join(','),'3,3,3');
 });
+
+test('Map bonus exchange, persistence, no ads and expired claims', () => {
+  const {core,ctx} = loadGame();
+  const s = core.state;
+  const next = () => { s.mapEventCooldown=0; ctx.frame(); return core.activeEvent; };
+  const first = next();
+  assert.equal(core.claimMapEvent(first,'exchange'),false);
+  s.crystals = 1;
+  assert.ok(core.claimMapEvent(first,'exchange'));
+  assert.equal(s.crystals,0);
+  assert.equal(core.claimMapEvent(first,'pass'),false);
+  assert.equal(core.migrateState(JSON.parse(JSON.stringify(s))).bonusPasses,4);
+  s.runEarned=150000;
+  assert.ok(core.doPrestige());
+  assert.equal(s.bonusPasses,4);
+  s.noAds = true;
+  assert.ok(core.claimMapEvent(next()));
+  s.noAds = false;
+  for(let n=4;n>0;n--) assert.ok(core.claimMapEvent(next(),'pass'));
+  assert.equal(core.claimMapEvent(next(),'pass'),false);
+});
+
+test('Map bonus requires completed ad and blocks concurrent spends', () => {
+  const {core,ctx} = loadGame();
+  let reward,close;
+  const gm=ctx.GameModules, get=gm.get;
+  gm.get=id=>id==='sdk'?{showRewarded(r,c){reward=r;close=c;}}:get(id);
+  core.state.mapEventCooldown=0;
+  core.state.bonusPasses=1;
+  ctx.frame();
+  const event=core.activeEvent;
+  assert.ok(core.claimMapEvent(event,'ad'));
+  assert.equal(core.claimMapEvent(event,'pass'),false);
+  close();
+  assert.equal(core.activeEvent,event);
+  assert.ok(core.claimMapEvent(event,'ad'));
+  reward(); close();
+  assert.equal(core.activeEvent,null);
+  assert.equal(core.state.bonusPasses,1);
+});
+
+console.log(`\nEvents tests: ${passed} pass, 0 fail`);

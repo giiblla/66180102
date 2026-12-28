@@ -9,11 +9,11 @@ window.GameModules.register("ui", (GM) => {
   const BOX_HTML = `<span class="ico-inline ico-box" aria-hidden="true"></span>`;
   const STAR_HTML = `<span class="ico-inline ico-star" aria-hidden="true"></span>`;
   const LOCK_HTML = `<span class="ico-inline ico-lock" aria-hidden="true"></span>`;
-  const PAW_HTML = `<img class="ui-ico ui-ico-sm" src="assets/fresh/paw.webp" alt="" aria-hidden="true" />`;
-  const CHART_HTML = `<img class="ui-ico ui-ico-sm" src="assets/fresh/chart.webp" alt="" aria-hidden="true" />`;
-  const FAIR_HTML = `<img class="ui-ico ui-ico-sm" src="assets/fresh/fair.webp" alt="" aria-hidden="true" />`;
-  const ORDERS_HTML = `<img class="ui-ico ui-ico-sm" src="assets/fresh/orders.webp" alt="" aria-hidden="true" />`;
-  const GIFT_HTML = `<img class="ui-ico ui-ico-sm" src="assets/fresh/gift.webp" alt="" aria-hidden="true" />`;
+  const PAW_HTML = `<img class="ui-ico ui-ico-sm" src="assets/cottage/paw.svg" alt="" aria-hidden="true" />`;
+  const CHART_HTML = `<img class="ui-ico ui-ico-sm" src="assets/cottage/chart.svg" alt="" aria-hidden="true" />`;
+  const FAIR_HTML = `<img class="ui-ico ui-ico-sm" src="assets/cottage/fair.svg" alt="" aria-hidden="true" />`;
+  const ORDERS_HTML = `<img class="ui-ico ui-ico-sm" src="assets/cottage/orders.svg" alt="" aria-hidden="true" />`;
+  const GIFT_HTML = `<img class="ui-ico ui-ico-sm" src="assets/cottage/gift.svg" alt="" aria-hidden="true" />`;
   function locName(o) { const l = i18n.getLang(); return l === "ru" ? o.nameRu : (l === "tr" && o.nameTr ? o.nameTr : o.nameEn); }
   function locDesc(o) { const l = i18n.getLang(); return l === "ru" ? o.descRu : (l === "tr" && o.descTr ? o.descTr : o.descEn); }
   function fmtTimer(sec) {
@@ -164,6 +164,27 @@ window.GameModules.register("ui", (GM) => {
     if (el) el.textContent = text;
   }
 
+  function openMapBonus() {
+    const event = core.activeEvent;
+    if (!event || event.pending) return;
+    const s = core.state;
+    if (s.noAds) { core.claimMapEvent(event); return; }
+    const passes = s.bonusPasses;
+    const reward = event.kind === 'fish' ? '+' + core.fmt(Math.max(120, Math.round(s.runEarned * .08))) + ' ' + COIN_HTML
+      : escapeHtml(i18n.t(event.kind === 'airship' ? 'ev_toast_income' : 'ev_toast_speed'));
+    openModal(i18n.t('ev_' + event.kind), `<div class="moon-options bonus-choices">
+      <strong>${reward}</strong><small>${i18n.t('passes')} · ${passes}　◆ ${s.crystals}</small>
+      <button id="bonus-ad" class="btn btn-green">▶ ${i18n.t('bonus_video')}</button>
+      <button id="bonus-pass" class="btn btn-amber" ${!passes && !s.crystals?'disabled':''}>${i18n.t(passes?'pass_use':'pass_buy')}</button>
+    </div>`, 'map_bonus');
+    const choose = method => {
+      closeModal();
+      core.claimMapEvent(event, method, showAdError);
+    };
+    $('bonus-ad').onclick = () => choose('ad');
+    $('bonus-pass').onclick = () => choose(passes ? 'pass' : 'exchange');
+  }
+
   function updateHeader() {
     const s = core.state;
     setCachedText("hdr-coins", core.fmt(s.coins));
@@ -207,7 +228,7 @@ window.GameModules.register("ui", (GM) => {
     const bonus = activeTab === 'map' && core.activeEvent;
     ec.disabled = !bonus;
     if (bonus && !ec.onclick) ec.parentElement.scrollLeft = 0;
-    ec.onclick = bonus ? () => core.claimMapEvent() : null;
+    ec.onclick = bonus ? openMapBonus : null;
     const title = s.theme !== 'classic' && (ev.zone || ev.zones)
       ? (ev.zones || [ev.zone]).map(core.zoneName).join(' + ') + ' ×' + ev.mult : i18n.t('events.' + ev.id);
     setCachedText('event-chip', bonus ? i18n.t('ev_' + bonus.kind) : '🎉 ' + title);
@@ -312,6 +333,30 @@ window.GameModules.register("ui", (GM) => {
   const themed = z => z.region === 'farm' && core.state.theme !== 'classic';
   const art = z => 'assets/fresh/' + (themed(z) ? core.state.theme : 'classic') + '_' + z.id + '.webp';
   const product = z => '<img class="product" alt="" src="' + art(z) + '">';
+  function deliver(z) {
+    const target = $('map-location-' + z.id);
+    if (!target || !target.animate || document.hidden || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const grid = target.parentElement;
+    if (grid.querySelectorAll('.courier').length >= 3) return;
+    const inputs = Object.keys(core.recipeFor(z));
+    const id = inputs[Number(target.dataset.trip || 0) % inputs.length];
+    target.dataset.trip = Number(target.dataset.trip || 0) + 1;
+    const source = $('map-location-' + id);
+    if (!source) return;
+    const dx = target.offsetLeft - source.offsetLeft, dy = target.offsetTop - source.offsetTop;
+    const runner = document.createElement('span');
+    runner.className = 'courier';
+    runner.setAttribute('aria-hidden','true');
+    runner.style.left = (source.offsetLeft + source.offsetWidth/2 - 22) + 'px';
+    runner.style.top = (source.offsetTop + 43) + 'px';
+    runner.innerHTML = '<img src="assets/cottage/kitten.svg" alt="">' + product(data.ZONES.find(item=>item.id===id));
+    grid.appendChild(runner);
+    const trip = runner.animate([0,.12,.5,.88,1].map(t=>({
+      transform:'translate('+dx*t+'px,'+(dy*t-28*Math.sin(Math.PI*t))+'px)', opacity:t===0 || t===1 ? 0 : 1
+    })),{duration:Math.min(2400,1050+Math.hypot(dx,dy)),easing:'ease-in-out'});
+    trip.onfinish = trip.oncancel = () => runner.remove();
+  }
+
   function renderMap(vp) {
     vp.innerHTML = "";
     const s = core.state;
@@ -356,8 +401,14 @@ window.GameModules.register("ui", (GM) => {
       <button class="region-btn ${s.activeMapRegion === "farm" ? "active" : ""}" data-reg="farm">${escapeHtml(i18n.t("region_farm"))}</button>
       <button class="region-btn island ${isIsland ? "active" : ""}" data-reg="island">${escapeHtml(i18n.t("region_island"))}</button>
       ${hasSeasonalBakery ? `<button class="region-btn ${isWinterYard ? "active" : ""}" data-reg="winter_yard">${escapeHtml(i18n.t("region_winter_yard"))}</button>` : ""}
-      <button class="region-btn ${isGreenhouse ? "active" : ""}" data-reg="winter_greenhouse">${wgUnlocked ? "🏡" : "🔒"} ${escapeHtml(i18n.t("region_winter_greenhouse"))}</button>
+      <button class="region-btn ${isGreenhouse ? "active" : ""}" data-reg="winter_greenhouse">${wgUnlocked ? "" : LOCK_HTML} ${escapeHtml(i18n.t("region_winter_greenhouse"))}</button>
     `;
+    rBar.querySelectorAll('[data-reg]').forEach(button => {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.src = 'assets/cottage/' + button.dataset.reg + '.svg';
+      button.prepend(img);
+    });
     rBar.querySelectorAll("button").forEach(b => {
       b.onclick = () => {
         const reg = b.dataset.reg;
@@ -458,6 +509,23 @@ window.GameModules.register("ui", (GM) => {
           showToast(`${core.fmt(z.unlockCost)} 💰`);
         }
       };
+      if (zs.unlocked) {
+        const helper = document.createElement('button');
+        helper.type = 'button';
+        helper.className = 'roaming-cat';
+        helper.title = i18n.t('help_cat') + ' · ' + core.zoneName(z.id);
+        helper.style.animationDelay = '-' + (grid.children.length*1.7) + 's';
+        helper.innerHTML = '<img src="assets/cottage/kitten.svg" alt="">';
+        helper.onkeydown = e => e.stopPropagation();
+        helper.onclick = e => {
+          e.stopPropagation();
+          const result = core.tapZone(z.id);
+          if (!result.ok) return showToast(i18n.t('waiting'));
+          if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+            helper.querySelector('img').animate?.([{translate:'0 0'},{translate:'0 -14px'},{translate:'0 0'}],320);
+        };
+        card.querySelector('.zone-mini-svg').appendChild(helper);
+      }
       card.onclick = activateCard;
       card.onkeydown = (e) => {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); activateCard(); }
@@ -1985,7 +2053,10 @@ window.GameModules.register("ui", (GM) => {
         } else if (activeTab === "zone") {
           updateZoneSceneLive();
         }
+      } else if (type === 'delivery') {
+        if (activeTab === 'map') deliver(payload);
       } else if (type === "rebuild" || type === "event") {
+        if (activeModal === 'map_bonus' && !core.activeEvent) closeModal();
         updateHeader();
         if (type === "rebuild") renderViewport();
       } else if (type === "leaderboard_refresh") {

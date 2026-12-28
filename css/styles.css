@@ -789,7 +789,7 @@ html, body {
   background-repeat: no-repeat;
   background-position: center;
   background-size: contain;
-  background-image: url("../assets/fresh/coin.webp");
+  background-image: url("../assets/cottage/coin.svg");
 }
 
 /* ===== PC / Desktop Compatibility & Responsive Layout ===== */
@@ -1161,9 +1161,9 @@ body::before {
   background-position: center;
   background-size: contain;
 }
-.ico-box  { background-image: url("../assets/fresh/box.webp"); }
-.ico-star { background-image: url("../assets/fresh/star.webp"); }
-.ico-lock { background-image: url("../assets/fresh/lock.webp"); }
+.ico-box  { background-image: url("../assets/cottage/box.svg"); }
+.ico-star { background-image: url("../assets/cottage/star.svg"); }
+.ico-lock { background-image: url("../assets/cottage/lock.svg"); }
 
 .zone-mini-img-wrap {
   background-color: #fef6e4;
@@ -2941,3 +2941,25 @@ body::before {
 .phase small,.phase progress {display:block; margin-top:5px; width:100%; min-width:0; accent-color:#7854ca}
 .phase div {min-width:0}
 .phase button {white-space:nowrap}
+
+/* Painted travel tabs and working farm */
+.wb-region-bar { display:grid; grid-template-columns:repeat(auto-fit,minmax(64px,1fr)); gap:5px }
+.wb-region-bar .region-btn { min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border:1px solid #d5aa76; border-radius:15px; background:#fff1cf; color:#68422e; box-shadow:0 3px #be8c5c; padding:5px 2px; overflow-wrap:anywhere; white-space:normal; line-height:1.15 }
+.wb-region-bar .region-btn.active { background:#ffe0a2; box-shadow:inset 0 0 0 2px #c7773b; color:#553320 }
+.wb-region-bar img { width:32px; height:32px; filter:drop-shadow(0 2px 0 #9c5e3230) }
+.wb-region-bar .ico-lock { position:absolute; margin:0 0 32px 32px }
+.map-grid {position:relative}
+.map-location .zone-mini-svg {position:relative; pointer-events:auto}
+.roaming-cat,.courier {position:absolute; z-index:4; width:44px; height:44px; filter:drop-shadow(0 3px 2px #4c271769)}
+.roaming-cat {bottom:2px; left:5%; background:none; border:none; padding:0; cursor:pointer}
+.roaming-cat img,.courier img:first-child {width:100%;height:100%}
+.courier {pointer-events:none; z-index:5}
+.courier .product {position:absolute; top:-8px; right:-8px; width:27px; height:27px; background:#fff6da; border-radius:50%}
+.bonus-choices {text-align:center; gap:12px}
+.bonus-choices button {white-space:normal; height:auto; min-height:44px}
+@media (prefers-reduced-motion:no-preference){
+ .roaming-cat {animation:prowl 11s linear infinite}
+ .is-working .roaming-cat img,.courier img:first-child {animation:trot .48s ease-in-out infinite alternate}
+ @keyframes trot {to{transform:translateY(-3px) rotate(4deg)}}
+ @keyframes prowl {0%,10%{left:5%;transform:scaleX(-1)} 45%,49%{left:calc(95% - 44px);transform:scaleX(-1)} 50%,58%{left:calc(95% - 44px);transform:scaleX(1)} 95%,100%{left:5%;transform:scaleX(1)}}
+}

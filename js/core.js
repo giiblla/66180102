@@ -137,7 +137,7 @@ window.GameModules.register("core", (GM) => {
         weeklyCompletedDays: 0,
         weeklyClaimedDay: ""
       },
-      crystals: 0, hints: 0, crystalSince: 0, mailAwards: 0,
+      bonusPasses: 0, crystals: 0, hints: 0, crystalSince: 0, mailAwards: 0,
       stages: [0,0,0], pet: 'cat', pets: ['cat'], theme: 'classic', themes: ['classic'],
       unlockedBranches: {},
       eventProgress: {},
@@ -350,7 +350,7 @@ window.GameModules.register("core", (GM) => {
       };
     }
 
-    for (const key of ['crystals', 'hints', 'crystalSince', 'mailAwards']) {
+    for (const key of ['bonusPasses', 'crystals', 'hints', 'crystalSince', 'mailAwards']) {
       if (Number.isSafeInteger(raw[key]) && raw[key] >= 0) s[key] = raw[key];
     }
     s.mailAwards = Math.min(2, s.mailAwards);
@@ -1036,6 +1036,7 @@ window.GameModules.register("core", (GM) => {
         if (Object.keys(recipeFor(z)).length > 0) {
           if (!hasReq(recipeFor(z))) continue;
           consumeReq(recipeFor(z));
+          notify('delivery', z);
         }
         zs.isWorking = true;
       }
@@ -1056,7 +1057,7 @@ window.GameModules.register("core", (GM) => {
         notify("event");
       }
     } else {
-      activeEvent.ttl -= dt;
+      if (!activeEvent.pending) activeEvent.ttl -= dt;
       if (activeEvent.ttl <= 0) {
         activeEvent = null;
         notify("event");
@@ -1261,8 +1262,25 @@ window.GameModules.register("core", (GM) => {
     return true;
   }
 
-  function claimMapEvent() {
-    if (!activeEvent) return null;
+  function claimMapEvent(event, method, onError) {
+    if (!event || event !== activeEvent || event.pending) return false;
+    if (state.noAds) return grantMapEvent();
+    if (method === 'ad') {
+      event.pending = true;
+      GM.get('sdk').showRewarded(() => {
+        if (event === activeEvent && event.pending) grantMapEvent();
+      }, () => { event.pending = false; }, onError, 'map_bonus');
+      return true;
+    }
+    if (method === 'exchange' && !state.bonusPasses && state.crystals >= 1) {
+      state.crystals--;
+      state.bonusPasses = 5;
+    } else if (method !== 'pass' || !state.bonusPasses) return false;
+    state.bonusPasses--;
+    return grantMapEvent();
+  }
+
+  function grantMapEvent() {
     const kind = activeEvent.kind;
     activeEvent = null;
     let msg = "";
