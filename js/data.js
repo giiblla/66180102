@@ -33,7 +33,7 @@ window.GameModules.register("data", () => {
   const MILESTONES = [10, 25, 50, 100, 150, 200];
 
   const TECHS = [
-    { id: "drip",  nameRu: "Капельный полив", nameEn: "Drip Irrigation",  nameTr: "Damla Sulama",     descRu: "+25% доход Тира 1",      descEn: "+25% Tier 1 income",  descTr: "+%25 Kademe 1 gelir",  cost: 450,    mult: 2.8, max: 5, gate: 0 },
+    { id: "drip",  nameRu: "Капельный полив", nameEn: "Drip Irrigation",  nameTr: "Damla Sulama",     descRu: "Ускоряет производства Тира 1",      descEn: "Speeds up Tier 1 production",  descTr: "Kademe 1 üretimini hızlandırır",  cost: 450,    mult: 2.8, max: 5, gate: 0 },
     { id: "paws",  nameRu: "Мягкие лапки",    nameEn: "Soft Paws",        nameTr: "Yumuşak Patiler",  descRu: "+10% скорость всех зон", descEn: "+10% global speed",   descTr: "+%10 genel hız",   cost: 900,    mult: 3.0, max: 5, gate: 200 },
     { id: "ovens", nameRu: "Печи на дровах",  nameEn: "Wood-Fired Ovens", nameTr: "Odun Fırınları",   descRu: "+30% цена Тира 2–3",     descEn: "+30% Tier 2-3 price", descTr: "+%30 Kademe 2-3 fiyat", cost: 3500,   mult: 3.1, max: 5, gate: 1000 },
     { id: "logis", nameRu: "Логистика",       nameEn: "Logistics",        nameTr: "Lojistik",         descRu: "+20% цена заказов",      descEn: "+20% order payout",   descTr: "+%20 sipariş ödülü",   cost: 7500,   mult: 3.0, max: 5, gate: 2000 },

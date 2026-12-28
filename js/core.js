@@ -845,21 +845,21 @@ window.GameModules.register("core", (GM) => {
     if (ev.region === z.region) evMult *= ev.mult;
 
     const techGlobal = 1 + (state.tech.gold || 0) * 0.15;
-    const techTier = z.tier === 1 ? 1 + (state.tech.drip || 0) * 0.25 : (z.tier <= 3 ? 1 + (state.tech.ovens || 0) * 0.30 : 1);
-    const pawMult = 1 + state.goldenPaws * 0.10 + (state.talents.paw_income || 0) * 0.40;
+    const techTier = z.tier <= 3 ? 1 + (state.tech.ovens || 0) * 0.30 : 1;
+    const pawMult = 1 + Math.min(1.5, Math.log1p(Math.max(0, state.totalGoldenPaws || state.goldenPaws || 0)) * 0.12) + (state.talents.paw_income || 0) * 0.40;
     const boostMult = Date.now() < state.activeBoosts.incomeUntil ? 2 : 1;
     const decorMult = 1 + getDecorBonus();
     const labMult = 1 + (state.labIncomeBonus || 0);
     const seasonalMult = getSeasonalEventBonus().incomeMult;
 
-    return Math.round(z.basePrice * ms.mult * techGlobal * techTier * pawMult * boostMult * decorMult * labMult * helper.income * evMult * seasonalMult);
+    return Math.round(z.basePrice * techGlobal * techTier * pawMult * boostMult * decorMult * labMult * helper.income * evMult * seasonalMult);
   }
 
   function getZoneCycleTime(z) {
     const zs = state.zones[z.id];
     const lvl = Math.max(1, zs.level);
     const helper = getHelperBonus(z.id);
-    const speedTech = 1 + (state.tech.paws || 0) * 0.10;
+    const speedTech = 1 + (state.tech.paws || 0) * 0.10 + (z.tier === 1 ? (state.tech.drip || 0) * 0.25 : 0);
     const speedPaw = 1 + (state.talents.paw_speed || 0) * 0.12;
     const boostSpd = Date.now() < state.activeBoosts.speedUntil ? 2 : 1;
     const levelSpeed = 1 + Math.min(1.5, Math.max(0, lvl - 1) * 0.035);

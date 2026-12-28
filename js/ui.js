@@ -555,7 +555,7 @@ window.GameModules.register("ui", (GM) => {
         : svg.zoneScene(z, i18n.t("svg_raw_wait"))}</div>
       <div class="zone-panel">
         <div class="row-between">
-          <span>${COIN_HTML} ${core.fmt(core.getZoneUnitPrice(z))} / ${core.getZoneCycleTime(z).toFixed(1)}s</span>
+          <span>⏱ ${core.getZoneCycleTime(z).toFixed(1)}s</span>
           <span class="badge">${escapeHtml(i18n.t("auto_sell"))}</span>
         </div>
         <div class="pbar" style="height:13px; margin-top:8px;">
@@ -2078,4 +2078,5 @@ window.GameModules.register("ui", (GM) => {
 
   return { boot, escapeHtml };
 });
+
 
