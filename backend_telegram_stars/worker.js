@@ -373,6 +373,13 @@ async function handlePromo(request, env) {
     if (exists) return jsonResponse({ ok: false, reason: "used" }, 200, env);
     const coupon = await env.COMMUNITY.prepare("SELECT code,kind,quota FROM coupons WHERE code=?1").bind(code).first();
     if (!coupon) return jsonResponse({ ok: false, reason: "invalid" }, 200, env);
+    if (coupon.kind === "channel") {
+      const channel = String(env.CHANNEL_USERNAME || "@paws_patches_news").replace(/^@/, "");
+      const memberResp = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/getChatMember?chat_id=${encodeURIComponent("@" + channel)}&user_id=${encodeURIComponent(auth.userId)}`);
+      const memberJson = await memberResp.json().catch(() => null);
+      const status = memberJson && memberJson.ok && memberJson.result && memberJson.result.status;
+      if (!memberJson || !memberJson.ok || !["creator", "administrator", "member"].includes(status)) return jsonResponse({ ok: false, reason: "channel_subscription_required" }, 200, env);
+    }
     const count = await env.COMMUNITY.prepare("SELECT COUNT(*) AS n FROM rewards WHERE kind=?1").bind(coupon.kind).first();
     if (Number(count && count.n) >= Number(coupon.quota)) return jsonResponse({ ok: false, reason: "depleted" }, 200, env);
     await env.COMMUNITY.batch([

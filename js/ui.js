@@ -1835,7 +1835,7 @@ window.GameModules.register("ui", (GM) => {
         <div style="font-size:11px; color:var(--muted);">${i18n.t("ref_honest_note")}</div>
       </div>
       ${channelUrl ? `<div class="list-card list-card--stacked">
-        <button class="btn btn-sm channel-btn" id="set-channel" type="button">📢 ${escapeHtml(i18n.t("channel_btn"))}</button>
+        <button class="btn btn-amber btn-sm channel-btn" id="set-channel" type="button">📢 ${escapeHtml(i18n.t("channel_btn"))}</button>
         <div style="font-size:11px; color:var(--muted);">${escapeHtml(i18n.t("channel_desc"))}</div>
       </div>` : ""}
       ${GM.isDebug ? `<div class="list-card"><strong>${i18n.t("open_logs")}</strong><button class="btn btn-amber btn-sm" id="set-log">📋</button></div>` : ""}
@@ -1861,12 +1861,17 @@ window.GameModules.register("ui", (GM) => {
     $("set-save").onclick = () => { core.saveGame(true); showToast(i18n.t("saved_ok")); };
     if ($("set-reset-event")) $("set-reset-event").onclick = () => openResetEventModal();
     if ($("set-channel") && sdk && typeof sdk.openChannel === "function") {
-      $("set-channel").onclick = () => {
+        $("set-channel").onclick = async () => {
         const analytics = GM.get("analytics");
         if (analytics && typeof analytics.track === "function") {
           try { analytics.track("channel_open", {}); } catch (_) {}
         }
         sdk.openChannel();
+          setTimeout(async () => {
+            const result = await sdk.redeemPromo("LAPKI5");
+            if (result && result.ok) { s.crystals += Number(result.crystals || 0); if (result.coat && typeof core.selectCoat === "function") core.selectCoat(result.coat); core.saveGame(true); showToast("✓ " + i18n.t("channel_reward")); openSettings(); }
+            else if (result && result.reason === "channel_subscription_required") showToast(i18n.t("channel_reward_required"));
+          }, 1200);
       };
     }
     const expBtn = $("set-export");
