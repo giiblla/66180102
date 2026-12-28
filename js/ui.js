@@ -1508,6 +1508,7 @@ window.GameModules.register("ui", (GM) => {
       const action = wardrobe.querySelector('.coat-fitting button');
       action.textContent = s.coat===id ? '✓ '+i18n.t('coat_'+id) : owned ? i18n.t('moon_equip') : i18n.t('coat_buy')+' · '+core.coats[id]+' ◆';
       action.disabled = s.coat===id || (!owned && s.crystals<core.coats[id]);
+      if(id==='plush'&&!owned){action.disabled=true;action.textContent=i18n.t('promo_title');}
       if(id==='postman'&&!owned){action.disabled=true;action.textContent=i18n.t('channel_btn');}
       action.onclick = () => {
         if (!core.selectCoat(id)) return;

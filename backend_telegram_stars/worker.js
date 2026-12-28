@@ -379,7 +379,7 @@ async function handlePromo(request, env) {
       ]);
       const pending = await env.COMMUNITY.prepare("SELECT rowid AS id, kind, amount FROM rewards WHERE uid=?1 AND delivered IS NULL ORDER BY rowid LIMIT 50").bind(uid).all();
       const stats = await env.COMMUNITY.prepare("SELECT COUNT(*) AS invited, COALESCE(SUM(qualified),0) AS qualified FROM players WHERE inviter=?1").bind(uid).first();
-      const owned=await env.COMMUNITY.prepare("SELECT kind FROM rewards WHERE uid=? AND kind IN ('channel','friends','quiet')").bind(uid).all();
+      const owned=await env.COMMUNITY.prepare("SELECT kind FROM rewards WHERE uid=? AND kind IN ('channel','friends','quiet','plush')").bind(uid).all();
       return jsonResponse({ ok: true, uid, owned:owned.results.map(r=>r.kind), pending: pending.results || [], stats: stats || { invited: 0, qualified: 0 } }, 200, env);
     } catch (_) { return jsonResponse({ ok: false, reason: "community_unavailable" }, 503, env); }
   }

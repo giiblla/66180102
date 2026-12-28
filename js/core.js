@@ -373,7 +373,8 @@ window.GameModules.register("core", (GM) => {
     }
     s.mailAwards = Math.min(2, s.mailAwards);
     s.stages = s.stages.map((_,i) => [1,2,3].includes(raw.stages?.[i]) ? raw.stages[i] : 0);
-    s.coats = Object.keys(coats).filter(id => id!=='postman').filter(id => id === 'ginger' || (Array.isArray(raw.coats) && raw.coats.includes(id)));
+    s.coats = Object.keys(coats).filter(id => id!=='postman' && id!=='plush').filter(id => id === 'ginger' || (Array.isArray(raw.coats) && raw.coats.includes(id)));
+    s.plushSelected=raw.coat==='plush'||!!raw.plushSelected;
     s.postmanSelected=raw.coat==='postman'||!!raw.postmanSelected;
     if (s.coats.includes(raw.coat)) s.coat = raw.coat;
     s.pets = Object.keys(pets).filter(id => id === 'cat' || (Array.isArray(raw.pets) && raw.pets.includes(id)));
@@ -626,6 +627,10 @@ window.GameModules.register("core", (GM) => {
       if(club.rights.includes(id==='postman'?'channel':'friends') && !state.coats.includes(id)) state.coats.push(id);
     }
     if(club.rights.includes('channel') && state.postmanSelected) state.coat='postman';
+    if(club.rights.includes('plush')) {
+      if(!state.coats.includes('plush')) state.coats.push('plush');
+      if(state.plushSelected) state.coat='plush';
+    }
     const ids=[];
     let applied=0;
     for(const {id,kind,amount} of res.pending){
@@ -636,7 +641,7 @@ window.GameModules.register("core", (GM) => {
           if(kind==='inviter'||!state.referralBonusClaimed) addGoldenPaws(amount);
           if(kind==='invitee') state.referralBonusClaimed=true;
         }else if(kind==='channel'||kind==='compensation')state.crystals+=amount;
-        else if(!['friends','quiet','coat_scout'].includes(kind))continue;
+        else if(!['friends','quiet','coat_scout','plush'].includes(kind))continue;
         if(kind==='coat_scout'&&!state.coats.includes('scout'))state.coats.push('scout');
         state.processedGrants[key]=Date.now();
         applied++;
@@ -1778,15 +1783,17 @@ window.GameModules.register("core", (GM) => {
   function zoneName(id) {
     return i18n.t((recipes[state.theme] && data.ZONES.some(z => z.id === id && z.region === 'farm') ? 'fresh_' + state.theme + '_' : 'zones.') + id);
   }
-  const coats = {ginger:0, scout:4, baker:6, wizard:8, luna:12, blossom:12, postman:null};
+  const coats = {ginger:0, scout:4, baker:6, wizard:8, luna:12, blossom:12, postman:null, plush:null};
   function selectCoat(id) {
     if (!Object.hasOwn(coats,id)) return false;
+    if (id==='plush' && !club.rights.includes('plush')) return false;
     if (id==='postman' && !club.rights.includes('channel')) return false;
     if (!state.coats.includes(id)) {
       if (state.crystals < coats[id]) return false;
       state.crystals -= coats[id];
       state.coats.push(id);
     }
+    state.plushSelected=id==='plush';
     state.postmanSelected=id==='postman';
     state.coat = id;
     saveGame(true);

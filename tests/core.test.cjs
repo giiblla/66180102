@@ -644,3 +644,13 @@ test('Music respects existing mute and persists independently',()=>{
   assert.equal(restored.musicOn,true);
   assert.equal(restored.soundOn,false);
 });
+
+test('Plush is promotional only and restored from rights after reload',async()=>{
+  const {core,sdkStub}=createCore({save:{coat:'plush',coats:['plush'],crystals:10}});
+  assert.equal(core.selectCoat('plush'),false);
+  sdkStub.syncCommunity=async()=>({ok:true,owned:['plush'],pending:[],stats:{}});
+  await core.syncCommunity();
+  assert.equal(core.state.coat,'plush');
+  assert.equal(core.selectCoat('plush'),true);
+  assert.equal(core.state.crystals,10);
+});
