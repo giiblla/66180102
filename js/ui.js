@@ -1811,6 +1811,7 @@ window.GameModules.register("ui", (GM) => {
     openModal(i18n.t("settings_title"), `
       <div class="list-card settings-row"><strong>${i18n.t("lang")}</strong><div class="settings-actions">${["ru","en","tr"].map(l => `<button class="btn btn-sm ${i18n.getLang() === l ? "btn-amber" : ""}" data-set-lang="${l}" type="button" aria-pressed="${i18n.getLang() === l}">${l.toUpperCase()}</button>`).join("")}</div></div>
       <div class="list-card"><strong>${i18n.t("sound")}</strong><button class="btn btn-sm" id="set-snd">${s.soundOn ? i18n.t("on") : i18n.t("off")}</button></div>
+      <div class="list-card settings-row"><strong>${escapeHtml(i18n.t("promo_title"))}</strong><div class="settings-actions"><input id="promo-code" class="settings-input" autocomplete="off" placeholder="${escapeHtml(i18n.t("promo_title"))}"><button class="btn btn-amber btn-sm" id="promo-redeem">${escapeHtml(i18n.t("promo_redeem"))}</button></div></div>
       <div class="list-card settings-row"><strong>${i18n.t("save_now")}</strong><div class="settings-actions"><button class="btn btn-green btn-sm" id="set-save" type="button" aria-label="${escapeHtml(i18n.t("save_now"))}">💾</button><button class="btn btn-sm" id="set-export" type="button">${i18n.t("save_export_btn")}</button><button class="btn btn-sm" id="set-import" type="button">${i18n.t("save_import_btn")}</button></div></div>
       <div class="list-card list-card--stacked">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -1850,6 +1851,13 @@ window.GameModules.register("ui", (GM) => {
       };
     });
     $("set-snd").onclick = () => { s.soundOn = !s.soundOn; core.saveGame(); openSettings(); };
+    $("promo-redeem")?.addEventListener("click", async () => {
+      const result = await sdk.redeemPromo($("promo-code")?.value || "");
+      if (result && result.ok) {
+        if (result.crystals) s.crystals += Number(result.crystals);
+        showToast("✓ " + i18n.t("promo_redeem")); core.saveGame(true); openSettings();
+      } else showToast(i18n.t("promo_invalid"));
+    });
     $("set-save").onclick = () => { core.saveGame(true); showToast(i18n.t("saved_ok")); };
     if ($("set-reset-event")) $("set-reset-event").onclick = () => openResetEventModal();
     if ($("set-channel") && sdk && typeof sdk.openChannel === "function") {

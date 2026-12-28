@@ -11,5 +11,6 @@
       "binding": "ANALYTICS",
       "id": "13f76a110d3d45579c0e8208299c7405"
     }
-  ]
+  ],
+  "d1_databases": [{"binding":"COMMUNITY","database_name":"paws-community","database_id":"b183e93f-ed3a-4619-92f3-46a8098a1136"}]
 }

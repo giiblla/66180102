@@ -359,6 +359,30 @@ async function handleClaimAck(request, env) {
   return jsonResponse({ ok: true, acked: ackSet.size }, 200, env);
 }
 
+async function handlePromo(request, env) {
+  if (!env.COMMUNITY) return jsonResponse({ error: "COMMUNITY is not configured" }, 503, env);
+  let body;
+  try { body = await request.json(); } catch (_) { return jsonResponse({ error: "Invalid JSON" }, 400, env); }
+  const auth = await verifyTelegramInitData(body && body.initData, env.BOT_TOKEN, 86400);
+  if (!auth.ok) return jsonResponse({ error: "Invalid initData signature" }, 403, env);
+  const code = String(body && body.code || "").trim().toUpperCase();
+  if (!/^[A-Z0-9_-]{3,32}$/.test(code)) return jsonResponse({ ok: false, reason: "invalid" }, 200, env);
+  const ticket = `${code}:${auth.userId}`;
+  try {
+    const exists = await env.COMMUNITY.prepare("SELECT 1 FROM rewards WHERE uid=?1 AND ticket=?2").bind(String(auth.userId), ticket).first();
+    if (exists) return jsonResponse({ ok: false, reason: "used" }, 200, env);
+    const coupon = await env.COMMUNITY.prepare("SELECT code,kind,quota FROM coupons WHERE code=?1").bind(code).first();
+    if (!coupon) return jsonResponse({ ok: false, reason: "invalid" }, 200, env);
+    const count = await env.COMMUNITY.prepare("SELECT COUNT(*) AS n FROM rewards WHERE kind=?1").bind(coupon.kind).first();
+    if (Number(count && count.n) >= Number(coupon.quota)) return jsonResponse({ ok: false, reason: "depleted" }, 200, env);
+    await env.COMMUNITY.batch([
+      env.COMMUNITY.prepare("INSERT INTO players(uid,joined) VALUES(?1,unixepoch()) ON CONFLICT(uid) DO NOTHING").bind(String(auth.userId)),
+      env.COMMUNITY.prepare("INSERT INTO rewards(uid,ticket,kind,amount,delivered) VALUES(?1,?2,?3,?4,1)").bind(String(auth.userId), ticket, coupon.kind, coupon.kind === "channel" ? 5 : 0)
+    ]);
+    return jsonResponse({ ok: true, kind: coupon.kind, crystals: coupon.kind === "channel" ? 5 : 0 }, 200, env);
+  } catch (err) { return jsonResponse({ error: "Community storage error" }, 500, env); }
+}
+
 async function sendTelegramMessage(env, chatId, text, replyMarkup) {
   if (!env.BOT_TOKEN || !chatId) return false;
   try {
@@ -1353,6 +1377,9 @@ export default {
     }
     if (request.method === "POST" && url.pathname === "/claim-ack") {
       return handleClaimAck(request, env);
+    }
+    if (request.method === "POST" && url.pathname === "/promo") {
+      return handlePromo(request, env);
     }
     if (request.method === "POST" && url.pathname === "/analytics") {
       return handleAnalytics(request, env);

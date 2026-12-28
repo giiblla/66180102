@@ -553,6 +553,15 @@ window.GameModules.register("sdk", (GM) => {
     }
   }
 
+  async function redeemPromo(code) {
+    if (PLATFORM !== "telegram" || !hasStarsBackend() || !tg) return { ok:false, reason:"unavailable" };
+    try {
+      const resp = await fetch(starsEndpoint("/promo"), { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ initData:tg.initData || "", code:String(code || "") }) });
+      const data = await resp.json();
+      return resp.ok ? data : { ok:false, reason:"http_"+resp.status };
+    } catch (_) { return { ok:false, reason:"network" }; }
+  }
+
   async function ackGrants(chargeIds) {
     if (PLATFORM !== "telegram" || !hasStarsBackend() || !tg) return { ok: false, reason: "unavailable" };
     if (!Array.isArray(chargeIds) || !chargeIds.length) return { ok: true, acked: 0 };
@@ -769,6 +778,7 @@ ${shareUrl}` : shareText);
     isTelegram: () => PLATFORM === "telegram",
     hasStarsBackend,
     claimGrants,
+    redeemPromo,
     ackGrants,
     getPlatform: () => PLATFORM,
     getPlatformLang: () => platformLang,

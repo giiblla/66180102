@@ -177,6 +177,11 @@ html, body {
   border: 2px solid #b45309;
   color: #78350f;
 }
+.settings-input { flex:1; min-width:0; border:2px solid #d6a86a; border-radius:10px; padding:7px 9px; background:#fffaf0; color:#5c382c; font:inherit; font-size:12px; }
+.settings-input:focus { outline:3px solid #e8c47966; border-color:#a9683d; }
+.sign { display:flex; align-items:center; justify-content:center; min-height:24px; padding:3px 7px; border-radius:8px; border:1px solid #9a5d37; background:#fff4d1e8; box-shadow:0 2px 0 #74422d55; transform:rotate(-1deg); }
+.sign b { font-size:clamp(9px,2.4cqw,14px); letter-spacing:.01em; text-shadow:0 1px #fff8; }
+.sign small,.sign i { display:none; }
 
 .boost-chips {
   display: flex;
