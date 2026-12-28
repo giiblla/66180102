@@ -118,8 +118,7 @@ window.GameModules.register("core", (GM) => {
       soundOn: true,
       noAds: false,
         popupAdsOff: false,
-        promoCodes: [],
-        telegramId: '',
+
 
       shopHighlight: false,
       shopHighlightSeen: false,
@@ -162,12 +161,7 @@ window.GameModules.register("core", (GM) => {
     if (typeof raw.lastFreeRecruitDate === "string") s.lastFreeRecruitDate = raw.lastFreeRecruitDate;
     if (typeof raw.soundOn === "boolean") s.soundOn = raw.soundOn;
     if (typeof raw.noAds === "boolean") s.noAds = raw.noAds;
-    if (typeof raw.popupAdsOff === "boolean") s.popupAdsOff = raw.popupAdsOff;
-    if (Array.isArray(raw.promoCodes)) s.promoCodes = raw.promoCodes.filter(x => typeof x === 'string').slice(0, 40);
-    if (typeof raw.telegramId === 'string') s.telegramId = raw.telegramId.slice(0, 64);
-    if (typeof raw.popupAdsOff === "boolean") s.popupAdsOff = raw.popupAdsOff;
-    if (Array.isArray(raw.promoCodes)) s.promoCodes = raw.promoCodes.filter(x => typeof x === 'string').slice(0, 40);
-    if (typeof raw.telegramId === 'string') s.telegramId = raw.telegramId.slice(0, 64);
+    s.totalGoldenPaws=Math.max(s.totalGoldenPaws,s.goldenPaws);
     if (typeof raw.shopHighlight === "boolean") s.shopHighlight = raw.shopHighlight;
     if (typeof raw.shopHighlightSeen === "boolean") s.shopHighlightSeen = raw.shopHighlightSeen;
     if (typeof raw.shopHighlightReason === "string") s.shopHighlightReason = raw.shopHighlightReason.slice(0, 32);
@@ -373,7 +367,8 @@ window.GameModules.register("core", (GM) => {
     }
     s.mailAwards = Math.min(2, s.mailAwards);
     s.stages = s.stages.map((_,i) => [1,2,3].includes(raw.stages?.[i]) ? raw.stages[i] : 0);
-    s.coats = Object.keys(coats).filter(id => id === 'ginger' || (Array.isArray(raw.coats) && raw.coats.includes(id)));
+    s.coats = Object.keys(coats).filter(id => id!=='postman').filter(id => id === 'ginger' || (Array.isArray(raw.coats) && raw.coats.includes(id)));
+    s.postmanSelected=raw.coat==='postman'||!!raw.postmanSelected;
     if (s.coats.includes(raw.coat)) s.coat = raw.coat;
     s.pets = Object.keys(pets).filter(id => id === 'cat' || (Array.isArray(raw.pets) && raw.pets.includes(id)));
     if (s.pets.includes(raw.pet)) s.pet = raw.pet;
@@ -608,33 +603,45 @@ window.GameModules.register("core", (GM) => {
     return { ok: true, applied, acked: acked.acked || 0 };
   }
 
-  async function syncCommunity() {
-    if (!sdk || typeof sdk.syncCommunity !== "function") return { ok:false, applied:0 };
-    const res = await sdk.syncCommunity(typeof sdk.getStartParam === "function" ? sdk.getStartParam() : "");
-    if (!res || !res.ok || !Array.isArray(res.pending)) return { ok:false, applied:0 };
-    let applied = 0;
-    for (const grant of res.pending) {
-      const ticket = "community:" + String(grant.id || "");
-      if (state.processedGrants[ticket]) continue;
-      const amount = Math.max(0, Math.floor(Number(grant.amount) || 0));
-      if (grant.kind === "invitee" || grant.kind === "inviter") {
-        state.goldenPaws += amount; state.totalGoldenPaws += amount; applied++;
-      } else if (grant.kind === "channel") {
-        state.crystals += amount; applied++;
-      } else if (grant.kind === "quiet") {
-        state.popupAdsOff = true; applied++;
-      }
-      if (grant.kind && grant.kind.startsWith("coat_") && Object.hasOwn(coats, grant.kind.slice(5))) {
-        const coat = grant.kind.slice(5); if (!state.coats.includes(coat)) state.coats.push(coat); applied++;
-      }
-      state.processedGrants[ticket] = Date.now();
+  const club={uid:'',rights:[],invited:0,qualified:0};
+  let queue=Promise.resolve();
+  function syncCommunity() {
+    queue=queue.then(refreshCommunity).catch(()=>({ok:false,reason:'retry'}));
+    return queue;
+  }
+  async function refreshCommunity(){
+    const current=state;
+    const res=await sdk.syncCommunity();
+    if(!res?.ok || current!==state || !Array.isArray(res.pending)) return {ok:false};
+    Object.assign(club,{uid:res.uid,rights:res.owned||[],invited:res.stats.invited,qualified:res.stats.qualified});
+    state.popupAdsOff=club.rights.includes('quiet');
+    for(const id of ['postman','scout','baker']){
+      if(club.rights.includes(id==='postman'?'channel':'friends') && !state.coats.includes(id)) state.coats.push(id);
     }
-    if (!applied) return { ok:true, applied:0 };
-    const saved = await saveGame(true);
-    if (!saved || saved.written !== true) return { ok:false, applied, reason:"cloud_not_saved" };
-    const ids = res.pending.filter(g => state.processedGrants["community:"+g.id]).map(g=>g.id);
-    const ack = typeof sdk.ackCommunity === "function" ? await sdk.ackCommunity(ids) : {ok:false};
-    return { ok:ack.ok === true, applied, acked:ack.acked || 0 };
+    if(club.rights.includes('channel') && state.postmanSelected) state.coat='postman';
+    const ids=[];
+    let applied=0;
+    for(const {id,kind,amount} of res.pending){
+      if(!Number.isSafeInteger(id)||!Number.isSafeInteger(amount)||amount<0)continue;
+      const key='community:'+id;
+      if(!state.processedGrants[key]){
+        if(kind==='invitee' || kind==='inviter'){
+          if(kind==='inviter'||!state.referralBonusClaimed) addGoldenPaws(amount);
+          if(kind==='invitee') state.referralBonusClaimed=true;
+        }else if(kind==='channel'||kind==='compensation')state.crystals+=amount;
+        else if(!['friends','quiet','coat_scout'].includes(kind))continue;
+        if(kind==='coat_scout'&&!state.coats.includes('scout'))state.coats.push('scout');
+        state.processedGrants[key]=Date.now();
+        applied++;
+      }
+      ids.push(id);
+    }
+    if(applied) notify('rebuild');
+    if(!ids.length)return {ok:true,applied};
+    const saved=await saveGame(true);
+    if(!saved?.written||current!==state)return {ok:false,applied,reason:'cloud_not_saved'};
+    const ack=await sdk.ackCommunity(ids);
+    return {ok:!!ack?.ok,applied};
   }
 
   // Acknowledge only after the current save (including processedGrants) is durably
@@ -1662,21 +1669,16 @@ window.GameModules.register("core", (GM) => {
   function zoneName(id) {
     return i18n.t((recipes[state.theme] && data.ZONES.some(z => z.id === id && z.region === 'farm') ? 'fresh_' + state.theme + '_' : 'zones.') + id);
   }
-  const coats = {ginger:0, scout:4, baker:6, wizard:8, luna:12, blossom:12};
+  const coats = {ginger:0, scout:4, baker:6, wizard:8, luna:12, blossom:12, postman:null};
   function selectCoat(id) {
     if (!Object.hasOwn(coats,id)) return false;
+    if (id==='postman' && !club.rights.includes('channel')) return false;
     if (!state.coats.includes(id)) {
       if (state.crystals < coats[id]) return false;
       state.crystals -= coats[id];
       state.coats.push(id);
     }
-    state.coat = id;
-    saveGame(true);
-    return true;
-  }
-  function grantCoat(id) {
-    if (!Object.hasOwn(coats, id)) return false;
-    if (!state.coats.includes(id)) state.coats.push(id);
+    state.postmanSelected=id==='postman';
     state.coat = id;
     saveGame(true);
     return true;
@@ -2263,13 +2265,6 @@ window.GameModules.register("core", (GM) => {
   function boot() {
     state = loadLocal();
     ensureOrders();
-    if (sdk && typeof sdk.getStartParam === "function") {
-      const refRes = processReferral(sdk.getStartParam(), typeof sdk.getReferralId === "function" ? sdk.getReferralId() : "");
-      if (refRes && refRes.ok) {
-        setTimeout(() => notify("toast", i18n.t("ref_bonus_toast")), 450);
-      }
-    }
-
     // Offline income calculation (includes T2-T4 net economy; blocks clock-rollback farming)
     offlineAwarded = false;
     applyOfflineEarnings(Date.now());
@@ -2338,7 +2333,7 @@ window.GameModules.register("core", (GM) => {
     grantPurchase,
     applyGrants,
     syncGrants,
-    syncCommunity,
+    syncCommunity, club,
     ackProcessedGrants,
     maybeSubmitScore,
     getLastScoreSubmitAt: () => lastScoreSubmitAt,
@@ -2349,7 +2344,7 @@ window.GameModules.register("core", (GM) => {
     getSeasonalEventState,
     claimSeasonalEventGoal,
     getSeasonalBakeryState,
-    selectTheme, themes, harvestCrystals, get crystalPeriod() { return cycle(); }, phases, improveStage, pets, selectPet, coats, selectCoat, grantCoat, recipeFor, zoneName, addHints, buyHints,
+    selectTheme, themes, harvestCrystals, get crystalPeriod() { return cycle(); }, phases, improveStage, pets, selectPet, coats, selectCoat, recipeFor, zoneName, addHints, buyHints,
     traceRoute, finishRoute, iceHint, iceRouteCount: iceRoutes.length,
     tickSeasonalBakery,
     setSeasonalDistWeight,

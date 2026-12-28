@@ -720,7 +720,7 @@ window.GameModules.register("sdk", (GM) => {
     const uid = userId !== undefined && userId !== null && REF_ID_RE.test(String(userId)) ? String(userId) : getReferralId();
     const rawBot = cfg.botUsername ? String(cfg.botUsername).trim().replace(/^@+/, "") : "";
     if (/^[A-Za-z0-9_]{3,64}$/.test(rawBot)) {
-      return uid ? `https://t.me/${rawBot}?startapp=ref_${encodeURIComponent(uid)}` : `https://t.me/${rawBot}`;
+      return uid ? `https://t.me/${rawBot}/Play?startapp=ref_${encodeURIComponent(uid)}` : `https://t.me/${rawBot}`;
     }
     try {
       const base = window.location.origin + window.location.pathname;

@@ -461,6 +461,11 @@ window.GameModules.register("ui", (GM) => {
       vp.appendChild(hero);
     }
 
+    const clubBtn=document.createElement('button');
+    clubBtn.className='club-link';
+    clubBtn.innerHTML='<img src="assets/village/postman_work.svg" alt="">'+i18n.t('channel_btn')+' · '+i18n.t('ref_section')+' ›';
+    clubBtn.onclick=openSettings;
+    vp.appendChild(clubBtn);
     const rBar = document.createElement("div");
     rBar.className = "region-bar wb-region-bar";
     rBar.innerHTML = `
@@ -1486,6 +1491,7 @@ window.GameModules.register("ui", (GM) => {
       const action = wardrobe.querySelector('.coat-fitting button');
       action.textContent = s.coat===id ? '✓ '+i18n.t('coat_'+id) : owned ? i18n.t('moon_equip') : i18n.t('coat_buy')+' · '+core.coats[id]+' ◆';
       action.disabled = s.coat===id || (!owned && s.crystals<core.coats[id]);
+      if(id==='postman'&&!owned){action.disabled=true;action.textContent=i18n.t('channel_btn');}
       action.onclick = () => {
         if (!core.selectCoat(id)) return;
         renderViewport(); updateHeader(); panel.remove(); mountThemes();
@@ -1821,22 +1827,22 @@ window.GameModules.register("ui", (GM) => {
         <div style="font-size:11px; color:var(--muted);">${escapeHtml(i18n.t("ev_reset_desc"))}</div>
       </div>
       <div class="list-card list-card--stacked">
-        <strong>${i18n.t("ref_section")}</strong>
+        <strong>${i18n.t("ref_section")} · Telegram ID ${escapeHtml(core.club.uid||"—")}</strong>
         <button class="btn btn-amber btn-sm" id="set-share" type="button">📤 ${i18n.t("share_btn")}</button>
         ${refUrl ? `<div style="display:flex; gap:6px; align-items:center;">
           <input id="set-ref-url" type="text" readonly value="${escapeHtml(refUrl)}" aria-label="${escapeHtml(i18n.t("ref_link_label"))}" style="flex:1; min-width:0; font-size:11px; padding:6px 8px; border-radius:8px; border:1px solid var(--border); background:#fff;" />
           <button class="btn btn-sm" id="set-ref-copy" type="button">${i18n.t("ref_copy")}</button>
         </div>` : ""}
         <div style="display:flex; flex-wrap:wrap; gap:10px; font-size:12px;">
-          <span>${escapeHtml(i18n.t("ref_count_label"))}: <strong>${escapeHtml(String(s.referralCount || 0))}</strong></span>
-          <span>${escapeHtml(i18n.t("ref_earned_label"))}: <strong>${escapeHtml(String(s.referralEarnedPaws || 0))} 🐾</strong></span>
+          <span>${escapeHtml(i18n.t("ref_count_label"))}: <strong>${escapeHtml(String(core.club.invited)+" · ✓ "+String(core.club.qualified))}</strong></span>
+          <span>${escapeHtml(i18n.t("ref_earned_label"))}: <strong>${escapeHtml(String(core.club.qualified*3))} 🐾</strong></span>
         </div>
         ${s.referrerId ? `<div style="font-size:12px;">${i18n.t("ref_invited_by")}: <strong>#${escapeHtml(s.referrerId)}</strong></div>` : ""}
         <div style="font-size:11px; color:var(--muted);">${i18n.t("ref_honest_note")}</div>
       </div>
       ${channelUrl ? `<div class="list-card list-card--stacked">
         <button class="btn btn-amber btn-sm channel-btn" id="set-channel" type="button">📢 ${escapeHtml(i18n.t("channel_btn"))}</button>
-        <div style="font-size:11px; color:var(--muted);">${escapeHtml(i18n.t("channel_desc"))}</div>
+        <div style="font-size:11px; color:var(--muted);"><button class="btn btn-sm" id="check-sub" ${core.club.rights.includes('channel')?'disabled':''}>${core.club.rights.includes('channel')?'✓':i18n.t('check_sub')} · ${i18n.t('gift_channel')}</button></div>
       </div>` : ""}
       ${GM.isDebug ? `<div class="list-card"><strong>${i18n.t("open_logs")}</strong><button class="btn btn-amber btn-sm" id="set-log">📋</button></div>` : ""}
       ${GM.isDebug ? `<div class="list-card"><strong>${i18n.t("reset_save")}</strong><button class="btn btn-sm" id="set-wipe">🗑️</button></div>` : ""}
@@ -1851,29 +1857,21 @@ window.GameModules.register("ui", (GM) => {
       };
     });
     $("set-snd").onclick = () => { s.soundOn = !s.soundOn; core.saveGame(); openSettings(); };
-    $("promo-redeem")?.addEventListener("click", async () => {
-      const result = await sdk.redeemPromo($("promo-code")?.value || "");
-      if (result && result.ok) {
-        if (typeof core.syncCommunity === "function") await core.syncCommunity();
-        showToast("✓ " + i18n.t("promo_redeem")); core.saveGame(true); openSettings();
-      } else showToast(i18n.t("promo_invalid"));
-    });
-    $("set-save").onclick = () => { core.saveGame(true); showToast(i18n.t("saved_ok")); };
-    if ($("set-reset-event")) $("set-reset-event").onclick = () => openResetEventModal();
-    if ($("set-channel") && sdk && typeof sdk.openChannel === "function") {
-        $("set-channel").onclick = async () => {
-        const analytics = GM.get("analytics");
-        if (analytics && typeof analytics.track === "function") {
-          try { analytics.track("channel_open", {}); } catch (_) {}
-        }
-        sdk.openChannel();
-          (async () => {
-            const result = await sdk.redeemPromo("LAPKI5");
-            if (result && result.ok) { s.crystals += Number(result.crystals || 0); if (result.coat && typeof core.grantCoat === "function") core.grantCoat(result.coat); core.saveGame(true); showToast("✓ " + i18n.t("channel_reward")); openSettings(); }
-            else if (result && result.reason === "channel_subscription_required") showToast(i18n.t("channel_reward_required"));
-          })();
-      };
+    async function redeem(btn,code){
+      btn.disabled=true;
+      try {
+        const result=await sdk.redeemPromo(code);
+        if(!result.ok) return showToast(i18n.t(result.reason==='channel_subscription_required'?'channel_reward_required':['used','invalid','depleted'].includes(result.reason)?'promo_invalid':'club_retry'));
+        const synced=await core.syncCommunity();
+        showToast(i18n.t(synced.ok?'gift_'+result.kind:'club_retry'));
+        if(btn.isConnected && synced.ok) openSettings();
+      } finally {btn.disabled=false;}
     }
+    $('promo-redeem').onclick=e=>redeem(e.currentTarget,$('promo-code').value);
+    if($('check-sub')) $('check-sub').onclick=e=>redeem(e.currentTarget,'LAPKI5');
+    if($('set-channel')) $('set-channel').onclick=()=>sdk.openChannel();
+    $('set-save').onclick=()=>{core.saveGame(true);showToast(i18n.t('saved_ok'));};
+    if($('set-reset-event')) $('set-reset-event').onclick=openResetEventModal;
     const expBtn = $("set-export");
     if (expBtn && typeof core.exportSaveCode === "function") {
       expBtn.onclick = async () => {
