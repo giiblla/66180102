@@ -974,6 +974,10 @@ window.GameModules.register("ui", (GM) => {
       }).join("");
 
       container.innerHTML = `
+        <header class="wb-cover">
+          <div><h2>${escapeHtml(i18n.t("wb_title"))}</h2><span data-wb-progress></span></div>
+          <img src="assets/event/gingerbread_house.png" alt="" />
+        </header>
         <div class="wb-toolbar">
           <span class="wb-sf-pill" data-wb-sf-pill="1">❄️ ${escapeHtml(i18n.t("wb_snowflakes"))}: <span data-wb-sf-val="1">${Math.floor(b.snowflakes)}</span></span>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -984,13 +988,7 @@ window.GameModules.register("ui", (GM) => {
         <div class="wb-layout">
           <div class="wb-map-col">
             <div class="wb-map-wrap">
-              <div class="wb-garland" aria-hidden="true">
-                <i style="background:#fde047;color:#fde047"></i><i style="background:#fb7185;color:#fb7185"></i>
-                <i style="background:#4ade80;color:#4ade80"></i><i style="background:#38bdf8;color:#38bdf8"></i>
-                <i style="background:#fde047;color:#fde047"></i><i style="background:#fb7185;color:#fb7185"></i>
-                <i style="background:#4ade80;color:#4ade80"></i><i style="background:#38bdf8;color:#38bdf8"></i>
-              </div>
-              <svg class="wb-svg" viewBox="0 0 360 440" aria-hidden="true">${routeGroups.join("")}</svg>
+              <svg class="wb-svg" viewBox="0 0 360 440" preserveAspectRatio="none" aria-hidden="true">${routeGroups.join("")}</svg>
               ${nodeBtns}
               <button type="button" class="wb-hub-node" style="top:${hubTopPct}%;" data-wb-open-hub="1">🏛️ ${escapeHtml(i18n.t("wb_hub_btn"))}</button>
             </div>
@@ -1016,6 +1014,9 @@ window.GameModules.register("ui", (GM) => {
 
     // In-place updates (NEVER recreates <svg> or <animateMotion>!)
     const sfVal = container.querySelector("[data-wb-sf-val]");
+    const progress = container.querySelector("[data-wb-progress]");
+    const unlocked = cfg.nodes.filter(node => b.nodes[node.id]?.unlocked).length;
+    if (progress) progress.textContent = `${i18n.t("map_open_zones")} ${unlocked}/${cfg.nodes.length}`;
     if (sfVal) sfVal.textContent = String(Math.floor(b.snowflakes));
     updateHeader();
 
@@ -1045,6 +1046,7 @@ window.GameModules.register("ui", (GM) => {
       const subEl = container.querySelector ? container.querySelector(`[data-wb-sub="${nDef.id}"]`) : null;
       const lockEl = container.querySelector ? container.querySelector(`[data-wb-lock="${nDef.id}"]`) : null;
       if (btn) {
+        btn.setAttribute("aria-pressed", String(selectedNodeId === nDef.id));
         const stageCls = !ns.unlocked
           ? "wb-snowdrift"
           : (nDef.isFinale && b.completedFinale
@@ -1264,25 +1266,23 @@ window.GameModules.register("ui", (GM) => {
     if (es.isPreview) bonusBadges.push(`<span class="badge">${escapeHtml(i18n.t("ev_preview_badge"))}</span>`);
 
     const rows = es.items.map(it => {
-      const pct = Math.min(100, Math.round((it.progress / Math.max(1, it.target)) * 100));
+      const pct = Math.max(0, Math.min(100, Math.round((it.progress / Math.max(1, it.target)) * 100)));
+      const goalLabel = escapeHtml(locEventField(it.label));
       const cls = it.claimed ? " reward-claimed" : (it.done ? " reward-active" : "");
       const rewards = [];
       if (it.rewardCoins > 0) rewards.push(`<span class="seasonal-reward-pill">🪙 +${escapeHtml(core.fmt(it.rewardCoins))}</span>`);
       if (it.boostIncomeSec > 0) rewards.push(`<span class="seasonal-reward-pill">${escapeHtml(i18n.t("ev_boost_income").replace("{time}", fmtTimer(it.boostIncomeSec)))}</span>`);
       const action = it.claimed
         ? `<span class="reward-badge-claimed" aria-label="${escapeHtml(i18n.t("ev_claimed"))}">✓ ${escapeHtml(i18n.t("ev_claimed"))}</span>`
-        : `<button class="btn btn-green btn-sm" type="button" data-sev-claim="${escapeHtml(it.id)}" ${it.done ? "" : "disabled"}>${escapeHtml(it.done ? i18n.t("ev_claim") : i18n.t("ev_goal_done"))}</button>`;
-      return `<div class="list-card${cls}" style="margin-top:6px; flex-direction:column; align-items:stretch; gap:5px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <strong style="font-size:12px;">${it.claimed ? "✓ " : ""}${escapeHtml(locEventField(it.label))}</strong>
-          ${action}
+        : it.done ? `<button class="btn btn-green btn-sm" type="button" data-sev-claim="${escapeHtml(it.id)}">${escapeHtml(i18n.t("ev_claim"))}</button>` : "";
+      return `<article class="sev-goal${cls}">
+        <div class="sev-goal-heading">
+          <h4>${goalLabel}</h4>
+          <span>${escapeHtml(core.fmt(Math.min(it.progress, it.target)))}/${escapeHtml(core.fmt(it.target))}</span>
         </div>
-        <div style="display:flex; flex-wrap:wrap; gap:4px; align-items:center;">
-          ${rewards.join("")}
-          <span class="list-card-sub" style="margin-left:auto;">${escapeHtml(core.fmt(Math.min(it.progress, it.target)))}/${escapeHtml(core.fmt(it.target))}</span>
-        </div>
-        <div class="pbar"><div class="pbar-fill" style="width:${pct}%"></div></div>
-      </div>`;
+        <progress value="${pct}" max="100" aria-label="${goalLabel}"></progress>
+        <div class="sev-goal-reward"><div class="sev-reward-list">${rewards.join("")}</div>${action}</div>
+      </article>`;
     }).join("");
 
     const acb = es.allCompleteBonus || { paws: 0, boostIncomeSec: 0 };
@@ -1294,6 +1294,8 @@ window.GameModules.register("ui", (GM) => {
       ? `<span class="reward-badge-claimed" aria-label="${escapeHtml(i18n.t("ev_claimed"))}">✓ ${escapeHtml(i18n.t("ev_claimed"))}</span>`
       : `<button class="btn btn-amber btn-sm" type="button" data-sev-claim="bonus" ${es.allClaimed ? "" : "disabled"}>${escapeHtml(i18n.t("ev_claim"))}</button>`;
 
+    const completed = es.items.filter(it => it.done || it.claimed).length;
+    const goalsLabel = escapeHtml(i18n.t("wb_events_tab"));
     const perm = ev.permanentUnlock;
     const branchBanner = perm ? `<div class="wb-branch-card${es.permanentUnlocked ? "" : " wb-branch-card-locked"}">
       <span>${escapeHtml(perm.icon || "🏡")} ${escapeHtml(locEventField(perm.title))}</span>
@@ -1301,27 +1303,28 @@ window.GameModules.register("ui", (GM) => {
     </div>` : "";
 
     const yardBtn = ev.winterBakery
-      ? `<button type="button" class="btn btn-green btn-sm" id="sev-open-bakery" style="width:100%; margin-bottom:8px;">🧁 ${escapeHtml(i18n.t("ev_open_bakery"))}</button>`
+      ? `<button type="button" class="btn btn-sm sev-yard-link" id="sev-open-bakery">${escapeHtml(i18n.t("ev_open_bakery"))} <span aria-hidden="true">↗</span></button>`
       : "";
 
     const html = `
-      <div class="seasonal-event-hero">
-        <div style="font-size:13px; font-weight:800;">${escapeHtml(evDesc)}</div>
-        <div class="seasonal-event-meta">
-          <span>${escapeHtml(i18n.t("ev_dates"))}: ${escapeHtml(ev.startDate)} — ${escapeHtml(ev.endDate)}</span>
-          ${bonusBadges.join("")}
+      <div class="sev-board">
+        <div class="sev-banner">
+          <div class="sev-dates">${escapeHtml(ev.startDate)} — ${escapeHtml(ev.endDate)}</div>
+          <p>${escapeHtml(evDesc)}</p>
+          <div class="seasonal-event-meta">${bonusBadges.join("")}</div>
+          ${yardBtn}
         </div>
+        <section class="sev-goals" aria-label="${goalsLabel}">
+          <div class="sev-goal-heading sev-goals-heading"><h4>${goalsLabel}</h4><strong>${completed}/${es.items.length}</strong></div>
+          <progress value="${completed}" max="${Math.max(es.items.length, 1)}" aria-label="${goalsLabel}"></progress>
+          ${rows}
+        </section>
+        <article class="sev-goal sev-bonus${bonusCls}">
+          <h4>${escapeHtml(i18n.t("ev_bonus_all"))}</h4>
+          <div class="sev-goal-reward"><div class="sev-reward-list">${acbRewards.join("")}</div>${bonusAction}</div>
+        </article>
+        ${branchBanner}
       </div>
-      ${yardBtn}
-      ${rows}
-      <div class="list-card${bonusCls}" style="margin-top:8px;">
-        <div>
-          <div class="list-card-title" style="font-size:12px;">${es.allBonusClaimed ? "✓ " : "🎁 "}${escapeHtml(i18n.t("ev_bonus_all"))}</div>
-          <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">${acbRewards.join("")}</div>
-        </div>
-        ${bonusAction}
-      </div>
-      ${branchBanner}
     `;
     openModal(`${evIcon} ${evTitle}`, html);
     const body = $("modal-body");
