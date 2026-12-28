@@ -60,7 +60,8 @@ html, body {
 
 /* Header */
 #top-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
@@ -77,9 +78,10 @@ html, body {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  flex-wrap: nowrap;
 }
-.top-left { flex: 1 1 auto; overflow: hidden; }
-.top-right { flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
+.top-left { overflow: hidden; }
+.top-right { overflow-x: auto; scrollbar-width: none; max-width: 100%; padding-left: 2px; }
 .top-right::-webkit-scrollbar { display: none; }
 
 .coin-pill, .paw-pill {
@@ -94,6 +96,7 @@ html, body {
   font-size: 14px;
   box-shadow: 0 2px 0 var(--border);
   white-space: nowrap;
+  flex: 0 0 auto;
   transition: transform .16s ease, filter .16s ease;
 }
 .coin-pill:hover, .paw-pill:hover { transform: translateY(-1px); filter: brightness(1.04); }
@@ -118,6 +121,7 @@ html, body {
   cursor: pointer;
   box-shadow: 0 2px 0 var(--border);
   touch-action: manipulation;
+  flex: 0 0 38px;
 }
 
 .hdr-icon-btn:active { transform: translateY(1px); }
@@ -1601,6 +1605,7 @@ body::before {
     height: 34px;
     min-width: 34px;
     min-height: 34px;
+    flex-basis: 34px;
     border-radius: 9px;
   }
 }
