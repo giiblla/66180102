@@ -411,7 +411,7 @@ window.GameModules.register("ui", (GM) => {
       plot.style.top = (y-120)*100/h+'%';
       plot.innerHTML = `<button class="premises" type="button">
         <img class="cottage" src="assets/village/${theme}_${z.id}.webp" alt="">
-        <span class="sign"><span class="sign-product">${signProduct(z)}</span><b>${escapeHtml(core.zoneName(z.id))}</b>
+        <span class="sign"><b>${escapeHtml(core.zoneName(z.id))}</b>
         ${zs.unlocked ? `<small>${i18n.t('lvl')} ${zs.level} · ${BOX_HTML} <span id="count-${z.id}">${s.stock[z.id] || 0}</span></small><i><em id="mp-${z.id}"></em></i>` : `<small>${LOCK_HTML} ${core.fmt(z.unlockCost)} ${COIN_HTML}</small>`}</span></button>
         ${zs.unlocked ? `<span class="smoke"></span><button type="button" class="artisan" aria-label="${escapeHtml(i18n.t('help_cat')+' · '+core.zoneName(z.id))}"><img alt="" src="${coatImage(s.coat)}"></button>`:''}`;
       plot.querySelector('.premises').onclick = () => {
