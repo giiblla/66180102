@@ -211,6 +211,17 @@
         if (core && typeof core.syncGrants === "function" && typeof sdk.claimGrants === "function") {
           const sync = await core.syncGrants();
           if (sync && sync.ok) log("INFO", `Applied ${sync.applied} server-confirmed purchase grant(s).`);
+          // Telegram may deliver the webhook after the first boot claim. Keep a
+          // short recovery window so an old paid grant cannot remain pending
+          // just because the Mini App opened during that race.
+          if (sync && sync.ok && sync.applied === 0) {
+            [2500, 7000, 15000].forEach((delay) => setTimeout(async () => {
+              try {
+                const retry = await core.syncGrants();
+                if (retry && retry.applied > 0) log("INFO", `Recovered ${retry.applied} delayed purchase grant(s).`);
+              } catch (err) { log("WARN", "Delayed purchase sync skipped", err); }
+            }, delay));
+          }
         }
       } catch (err) {
         log("WARN", "Purchase sync skipped", err);
@@ -233,6 +244,12 @@
     }
     log("INFO", "Bootloader started. Loading modules...");
     initAll();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    if (!window.core || typeof core.syncGrants !== "function" || !window.sdk || typeof sdk.claimGrants !== "function") return;
+    core.syncGrants().catch((err) => log("WARN", "Resume purchase sync skipped", err));
   });
 })();
 
