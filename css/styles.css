@@ -201,7 +201,7 @@ html, body {
 #viewport {
   flex: 1;
   overflow-y: auto;
-  padding: 8px 10px 14px;
+  padding: 8px 10px calc(24px + env(safe-area-inset-bottom));
   -webkit-overflow-scrolling: touch;
 }
 
@@ -1764,7 +1764,7 @@ body::before {
 .wb-map-wrap {
   position: relative;
   width: 100%;
-  aspect-ratio: 360 / 440;
+  aspect-ratio: 360 / 500;
   max-width: 390px;
   margin: 0 auto;
   border-radius: 14px;
@@ -1772,13 +1772,29 @@ body::before {
   overflow: hidden;
   /* Easy image hook: place assets/newyear_map_bg.jpg to replace the winter CSS fallback */
   background-image:
+    linear-gradient(180deg, rgba(15,23,42,0.12), rgba(30,64,175,0.03) 42%, rgba(255,255,255,0.18)),
     radial-gradient(ellipse 90% 24% at 20% 98%, rgba(255,255,255,0.92) 0%, rgba(226,232,240,0.9) 65%, transparent 66%),
     radial-gradient(ellipse 95% 26% at 85% 98%, rgba(255,255,255,0.92) 0%, rgba(219,234,254,0.88) 65%, transparent 66%),
     url("../assets/newyear_map_bg.jpg"),
     linear-gradient(180deg, #0f172a 0%, #1e3a8a 42%, #2563eb 78%, #bfdbfe 100%);
   background-size: cover;
   background-position: center;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35), 0 10px 24px rgba(30,58,138,0.22);
+}
+.wb-map-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.45;
+  background-image: radial-gradient(circle, rgba(255,255,255,0.95) 0 1px, transparent 1.8px);
+  background-size: 34px 42px;
+  animation: wbSnowDrift 12s linear infinite;
+}
+@keyframes wbSnowDrift {
+  from { background-position: 0 -42px; }
+  to { background-position: 34px 42px; }
 }
 .wb-garland {
   position: absolute;
@@ -1790,7 +1806,7 @@ body::before {
   justify-content: space-around;
   align-items: center;
   pointer-events: none;
-  z-index: 2;
+  z-index: 4;
 }
 .wb-garland i {
   display: block;
@@ -1804,6 +1820,8 @@ body::before {
   inset: 0;
   width: 100%;
   height: 100%;
+  z-index: 2;
+  pointer-events: none;
   pointer-events: none;
   z-index: 1;
 }
@@ -2126,6 +2144,8 @@ body::before {
   border-radius: 12px;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 3px 8px rgba(15,23,42,0.22);
   transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.15s ease;
+  z-index: 3;
+  backdrop-filter: blur(2px);
 }
 .wb-node:hover {
   transform: translate(-50%, -52%);
@@ -2133,6 +2153,14 @@ body::before {
 }
 .wb-node:active {
   transform: translate(-50%, -49%) scale(0.98);
+}
+.wb-node-selected {
+  animation: wbNodePulse 1.5s ease-in-out infinite;
+  border-color: #2563eb;
+}
+@keyframes wbNodePulse {
+  0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), 0 4px 10px rgba(37,99,235,0.25); }
+  50% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), 0 0 0 5px rgba(125,211,252,0.28), 0 7px 16px rgba(37,99,235,0.34); }
 }
 .wb-node-finale {
   min-width: 124px;
