@@ -656,9 +656,9 @@ window.GameModules.register("ui", (GM) => {
           <div class="list-card-title">${z.icon} ${escapeHtml(i18n.t("zones." + z.id))} <span class="badge">${BOX_HTML} ${st}</span> ${res > 0 ? `<span class="badge">${i18n.t("reserve")}: ${res}</span>` : ""}</div>
           <div class="list-card-sub">${COIN_HTML} ${core.fmt(core.getZoneUnitPrice(z))} ${i18n.t("per_unit")}</div>
         </div>
-        <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-end;">
+        <div class="market-card-actions">
           <button class="toggle-btn ${core.state.autoSell[z.id] ? "on" : ""}" data-as="1">${i18n.t("auto_sell")}</button>
-          <div style="display:flex; gap:4px;">
+          <div class="market-card-buttons">
             <button class="btn btn-sm" data-s1="1" ${st < 1 ? "disabled" : ""}>-1</button>
             <button class="btn btn-amber btn-sm" data-sa="1" ${st < 1 ? "disabled" : ""}>${i18n.t("sell_all")}</button>
           </div>
@@ -709,7 +709,7 @@ window.GameModules.register("ui", (GM) => {
       const z = data.getZone(o.zoneId);
       const ok = (s.stock[o.zoneId] || 0) >= o.qty;
       const c = document.createElement("div");
-      c.className = "list-card";
+      c.className = "list-card order-card";
       c.innerHTML = `
         <div class="list-card-info">
           <div class="list-card-title">${z.icon} ${escapeHtml(i18n.t("zones." + z.id))} ×${o.qty}</div>

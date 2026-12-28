@@ -484,6 +484,12 @@ html, body {
 .list-card--status { background: linear-gradient(135deg,#fffefa,#fef3c7); }
 .upgrade-card .btn, .market-card .btn, .vip-order-card .btn { flex: 0 0 auto; }
 .market-card > div:last-child, .vip-order-card > div:last-child { min-width: 92px; }
+.market-card-actions { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex:0 0 auto; }
+.market-card-buttons { display:flex; gap:4px; }
+.market-card-actions .btn, .order-card .btn { min-width:76px; }
+.order-card { align-items:flex-start; }
+.settings-row { align-items:center; }
+.settings-actions { display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end; }
 .upgrade-card { border-left: 5px solid #22c55e; }
 .market-card { border-left: 5px solid #14b8a6; }
 .vip-order-card { border-left: 5px solid #f59e0b; }
@@ -1631,6 +1637,11 @@ body::before {
 }
 
 @media (max-width: 360px) {
+  .market-card, .order-card { align-items:stretch; flex-wrap:wrap; }
+  .market-card-actions { width:100%; flex-direction:row; justify-content:flex-end; }
+  .order-card .btn { min-width:0; }
+  .wb-node { max-width:92px; font-size:9px; }
+  .wb-node.wb-finale { max-width:132px; }
   #bottom-nav {
     gap: 2px;
     padding-left: 3px;
@@ -1645,6 +1656,16 @@ body::before {
   .zone-grid {
     gap: 6px;
   }
+}
+
+@media (max-width: 380px) {
+  .settings-row { align-items:flex-start; flex-wrap:wrap; }
+  .settings-actions { width:100%; justify-content:flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+  .hero-sheen, .hub-glow, .wb-snow-drift, .modal-rise { animation:none !important; }
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
