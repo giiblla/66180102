@@ -2652,3 +2652,43 @@ body::before {
     flex-basis: 40px;
   }
 }
+
+/* Illustrated map and region progress */
+.hero-banner {
+  height: clamp(148px, 30vw, 224px);
+  padding: 14px;
+  border-color: #936844;
+  border-radius: 22px;
+}
+.hero-banner::before {
+  background: linear-gradient(90deg, #251810db, #25181082 58%, transparent),
+              linear-gradient(0deg, #25181099, transparent 70%);
+}
+.hero-banner-text { max-width: calc(100% - 78px); }
+.island-mode .hero-banner-text { max-width: 100%; }
+.hero-banner-title { font-size: clamp(22px, 5vw, 36px); }
+.hero-banner-sub { font-size: 13px; }
+.map-progress { margin-top: 10px; }
+.map-progress label { display: block; font-size: 12px; font-weight: 700; }
+.map-progress progress {
+  display: block;
+  width: min(100%, 170px);
+  height: 7px;
+  margin-top: 4px;
+  accent-color: #ffcf6e;
+}
+.cat-video-pip img { width: 100%; height: 100%; object-fit: cover; }
+.map-location {
+  padding: 6px 6px 8px;
+  border-color: #b58b63;
+  background: linear-gradient(#fffdf5, #fff1d9);
+}
+.map-location .zone-mini-svg { height: clamp(78px, 18vw, 124px); }
+.map-location .zone-card-title { gap: 5px; }
+.map-location .zone-card-title > :first-child { overflow-wrap: anywhere; }
+.map-location .zone-card-title > :last-child { flex-shrink: 0; }
+.map-location.locked { opacity: 1; background: #f4e8d9; }
+.map-location.locked .zone-mini-svg { filter: saturate(.58); }
+.map-location.can-unlock { border-color: #38734e; background: #f0fae9; }
+.map-location.can-unlock .zone-mini-svg { filter: none; }
+.map-location.can-unlock .zone-card-sub { color: #245738; font-weight: 800; }

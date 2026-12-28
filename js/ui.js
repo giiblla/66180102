@@ -314,17 +314,25 @@ window.GameModules.register("ui", (GM) => {
     const isIsland = s.activeMapRegion === "island";
     const isWinterYard = s.activeMapRegion === "winter_yard";
     const isGreenhouse = s.activeMapRegion === "winter_greenhouse";
+    const list = data.ZONES.filter(z => z.region === s.activeMapRegion);
 
     if (!isWinterYard && !isGreenhouse) {
+      const unlocked = list.filter(z => s.zones[z.id].unlocked).length;
+      const progressLabel = escapeHtml(i18n.t("map_open_zones"));
+      const animate = !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
       const hero = document.createElement("div");
       hero.className = "hero-banner" + (isIsland ? " island-mode" : "");
       hero.innerHTML = `
-        <video class="hero-video-bg" src="assets/${isIsland ? "banquet_island_loop.mp4" : "wheat_field_loop.mp4"}" poster="assets/${isIsland ? "banquet_island.webp" : "header_bg.webp"}" autoplay loop muted playsinline></video>
+        ${animate ? `<video class="hero-video-bg" src="assets/${isIsland ? "banquet_island_loop.mp4" : "wheat_field_loop.mp4"}" aria-hidden="true" autoplay loop muted playsinline></video>` : ""}
         <div class="hero-banner-text">
           <div class="hero-banner-title">${isIsland ? i18n.t("region_island") : i18n.t("app_title")}</div>
           <div class="hero-banner-sub">${isIsland ? i18n.t("island_sub") : i18n.t("app_sub")}</div>
+          <div class="map-progress">
+            <label for="map-region-progress">${progressLabel} <strong>${unlocked}/${list.length}</strong></label>
+            <progress id="map-region-progress" value="${unlocked}" max="${list.length}"></progress>
+          </div>
         </div>
-        ${isIsland ? "" : `<div class="cat-video-pip"><video src="assets/cat_farmer_loop.mp4" poster="assets/cat_farmer.png" autoplay loop muted playsinline></video></div>`}
+        ${isIsland ? "" : `<div class="cat-video-pip" aria-hidden="true">${animate ? `<video src="assets/cat_farmer_loop.mp4" poster="assets/cat_farmer.png" autoplay loop muted playsinline></video>` : `<img src="assets/cat_farmer.png" alt="">`}</div>`}
       `;
       vp.appendChild(hero);
     }
@@ -380,14 +388,14 @@ window.GameModules.register("ui", (GM) => {
 
     const grid = document.createElement("div");
     grid.className = "map-grid" + (isIsland ? " island-grid" : "");
-    const list = data.ZONES.filter(z => z.region === s.activeMapRegion);
 
     for (const z of list) {
       const zs = s.zones[z.id];
       const ms = core.getMilestoneInfo(zs.level);
       const card = document.createElement("div");
-      card.className = "zone-card" + (zs.unlocked ? "" : " locked");
+      card.className = "zone-card map-location" + (zs.unlocked ? "" : s.coins >= z.unlockCost ? " locked can-unlock" : " locked");
       card.dataset.zid = z.id;
+      card.id = "map-location-" + z.id;
       card.setAttribute("role", "button");
       card.setAttribute("tabindex", "0");
       card.setAttribute("aria-label", i18n.t("zones." + z.id));
@@ -860,20 +868,20 @@ window.GameModules.register("ui", (GM) => {
   let lastFocusedEl = null;
 
   function openModal(title, html, modalKind = null) {
-    if (!activeModal && document.activeElement && typeof document.activeElement.focus === "function") {
+    const root = $("modal-root");
+    if (root.classList.contains("hidden")) {
       lastFocusedEl = document.activeElement;
     }
     activeModal = modalKind;
-    const root = $("modal-root");
     root.classList.remove("hidden");
     root.setAttribute("role", "dialog");
     root.setAttribute("aria-modal", "true");
-    root.setAttribute("aria-label", String(title || "").replace(/<[^>]*>/g, ""));
+    root.setAttribute("aria-labelledby", "modal-title");
     root.innerHTML = `
       <div class="modal-box">
         <div class="modal-head">
-          <h3>${escapeHtml(title)}</h3>
-          <button class="btn btn-sm" id="modal-close" type="button" aria-label="Close">✕</button>
+          <h3 id="modal-title">${escapeHtml(title)}</h3>
+          <button class="btn btn-sm" id="modal-close" type="button" aria-label="${escapeHtml(i18n.t("modal_close"))}">✕</button>
         </div>
         <div id="modal-body">${html}</div>
       </div>
@@ -890,10 +898,10 @@ window.GameModules.register("ui", (GM) => {
     const root = $("modal-root");
     root.classList.add("hidden");
     root.innerHTML = "";
-    if (lastFocusedEl && typeof lastFocusedEl.focus === "function") {
-      try { lastFocusedEl.focus(); } catch (_) {}
-      lastFocusedEl = null;
+    if (lastFocusedEl?.isConnected && typeof lastFocusedEl.focus === "function") {
+      try { lastFocusedEl.focus({ preventScroll: true }); } catch (_) {}
     }
+    lastFocusedEl = null;
   }
 
   function locEventField(obj) {
@@ -2048,8 +2056,21 @@ window.GameModules.register("ui", (GM) => {
       if (e.target === $("modal-root")) closeModal();
     });
     document.addEventListener("keydown", (e) => {
+      const root = $("modal-root");
+      if (e.key === "Tab" && !root.classList.contains("hidden")) {
+        const focusable = [...root.querySelectorAll("button, a[href], input, select, textarea, [tabindex]")]
+          .filter(el => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length && getComputedStyle(el).visibility === "visible");
+        const edge = e.shiftKey ? focusable[0] : focusable[focusable.length - 1];
+        if (document.activeElement === edge || !focusable.includes(document.activeElement)) {
+          e.preventDefault();
+          const target = e.shiftKey ? focusable[focusable.length - 1] : focusable[0];
+          target?.focus();
+        }
+        return;
+      }
       if (e.key !== "Escape") return;
-      if (!$("modal-root").classList.contains("hidden")) {
+      if (!root.classList.contains("hidden")) {
+        e.preventDefault();
         closeModal();
       } else {
         const lp = $("boot-log-panel");
@@ -2063,6 +2084,9 @@ window.GameModules.register("ui", (GM) => {
         if (activeTab === "map") {
           for (const z of data.ZONES) {
             const el = document.getElementById("mp-" + z.id);
+            if (!core.state.zones[z.id].unlocked) {
+              $("map-location-" + z.id)?.classList.toggle("can-unlock", core.state.coins >= z.unlockCost);
+            }
             if (el) el.style.width = `${Math.round(core.state.zones[z.id].progress * 100)}%`;
           }
         } else if (activeTab === "zone") {

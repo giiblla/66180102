@@ -6,6 +6,8 @@ window.GameModules.register("i18n", () => {
     ru: {
       app_title: "Лапки и Грядки",
       app_sub: "Уютная ферма котиков",
+      map_open_zones: "Открыто локаций",
+      modal_close: "Закрыть",
       island_sub: "Десертный архипелаг и банкеты",
       nav_map: "Карта",
       nav_upgrades: "Улучш.",
@@ -252,6 +254,8 @@ window.GameModules.register("i18n", () => {
     en: {
       app_title: "Paws & Patches",
       app_sub: "Cozy cat farm village",
+      map_open_zones: "Locations unlocked",
+      modal_close: "Close",
       island_sub: "Dessert archipelago & banquets",
       nav_map: "Map",
       nav_upgrades: "Upgrade",
@@ -498,6 +502,8 @@ window.GameModules.register("i18n", () => {
     tr: {
       app_title: "Patiler ve Tarlalar",
       app_sub: "Sıcak kedi çiftliği köyü",
+      map_open_zones: "Açılan bölgeler",
+      modal_close: "Kapat",
       island_sub: "Tatlı takımadaları ve ziyafetler",
       nav_map: "Harita",
       nav_upgrades: "Geliştir",
