@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS players(uid TEXT PRIMARY KEY, joined INTEGER NOT NULL, inviter TEXT, qualified INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS by_inviter ON players(inviter,qualified);
+CREATE TABLE IF NOT EXISTS rewards(uid TEXT NOT NULL, ticket TEXT NOT NULL, kind TEXT NOT NULL, amount INTEGER DEFAULT 0, created INTEGER DEFAULT (unixepoch()), delivered INTEGER, PRIMARY KEY(uid,ticket));
+CREATE TABLE IF NOT EXISTS coupons(code TEXT PRIMARY KEY, kind TEXT UNIQUE NOT NULL, quota INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS by_kind ON rewards(kind);
+INSERT OR IGNORE INTO coupons VALUES ('LAPKI5','channel',1000000);

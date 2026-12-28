@@ -556,7 +556,7 @@ window.GameModules.register("ui", (GM) => {
       <div class="zone-panel">
         <div class="row-between">
           <span>${COIN_HTML} ${core.fmt(core.getZoneUnitPrice(z))} / ${core.getZoneCycleTime(z).toFixed(1)}s</span>
-          <button class="toggle-btn ${core.state.autoSell[z.id] ? "on" : ""}" id="z-autosell">${i18n.t("auto_sell")}</button>
+          <span class="badge">${escapeHtml(i18n.t("auto_sell"))}</span>
         </div>
         <div class="pbar" style="height:13px; margin-top:8px;">
           <div class="pbar-fill" id="z-pbar"></div>
@@ -589,11 +589,6 @@ window.GameModules.register("ui", (GM) => {
       const btn = e.target.closest("[data-req-goto]");
       if (btn) switchTab("zone", btn.dataset.reqGoto);
     });
-    wrap.querySelector("#z-autosell").onclick = (e) => {
-      core.state.autoSell[z.id] = !core.state.autoSell[z.id];
-      e.currentTarget.classList.toggle("on", core.state.autoSell[z.id]);
-      core.saveGame();
-    };
     wrap.querySelector("#z-upg").onclick = () => {
       if (core.buyUpgrade(z.id, 1)) renderViewport();
     };
@@ -729,14 +724,13 @@ window.GameModules.register("ui", (GM) => {
           <div class="list-card-sub">${COIN_HTML} ${core.fmt(core.getZoneUnitPrice(z))} ${i18n.t("per_unit")}</div>
         </div>
         <div class="market-card-actions">
-          <button class="toggle-btn ${core.state.autoSell[z.id] ? "on" : ""}" data-as="1">${i18n.t("auto_sell")}</button>
+          <span class="badge">${escapeHtml(i18n.t("auto_sell"))}</span>
           <div class="market-card-buttons">
             <button class="btn btn-sm" data-s1="1" ${st < 1 ? "disabled" : ""}>-1</button>
             <button class="btn btn-amber btn-sm" data-sa="1" ${st < 1 ? "disabled" : ""}>${i18n.t("sell_all")}</button>
           </div>
         </div>
       `;
-      card.querySelector("[data-as]").onclick = () => { core.state.autoSell[z.id] = !core.state.autoSell[z.id]; core.saveGame(); renderViewport(); };
       card.querySelector("[data-s1]").onclick = () => { core.sellItem(z.id, 1); renderViewport(); };
       card.querySelector("[data-sa]").onclick = () => { core.sellItem(z.id, st); renderViewport(); };
       vp.appendChild(card);
