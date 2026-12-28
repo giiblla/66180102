@@ -800,7 +800,7 @@ window.GameModules.register("ui", (GM) => {
           const actionHtml = it.claimed
             ? `<span class="reward-badge-claimed" aria-label="${escapeHtml(i18n.t("dq_claimed"))}">✓ ${escapeHtml(i18n.t("dq_claimed"))}</span>`
             : `<button class="btn btn-green btn-sm" data-dq="${it.id}" ${it.done ? "" : "disabled"}>${escapeHtml(i18n.t("dq_claim"))} +${core.fmt(it.rewardCoins)}</button>`;
-          return `<div class="list-card${it.claimed ? " reward-claimed" : (it.done ? " reward-active" : "")}" style="margin-top:6px; flex-direction:column; align-items:stretch; gap:4px;">
+          return `<div class="list-card list-card--stacked${it.claimed ? " reward-claimed" : (it.done ? " reward-active" : "")}" style="margin-top:6px;">
             <div class="row-between">
               <strong style="font-size:12px;">${it.claimed ? "✓ " : ""}${escapeHtml(labelFor(it))}</strong>
               <span style="font-size:11px; color:${it.claimed ? "#166534" : "var(--muted)"};">${core.fmt(Math.min(it.progress, it.target))}/${core.fmt(it.target)}</span>
@@ -818,7 +818,7 @@ window.GameModules.register("ui", (GM) => {
           <h3 style="margin:0 0 2px;">${ORDERS_HTML} ${i18n.t("dq_title")}</h3>
           <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">${i18n.t("dq_weekly_label").replace("{c}", String(dq.weeklyCompletedDays))}</div>
           ${rowsHtml}
-          <div class="list-card${dq.allBonusClaimed ? " reward-claimed" : (dq.allClaimed ? " reward-active" : "")}" style="margin-top:6px;">
+          <div class="list-card list-card--status${dq.allBonusClaimed ? " reward-claimed" : (dq.allClaimed ? " reward-active" : "")}" style="margin-top:6px;">
             <div class="list-card-info">
               <div class="list-card-title" style="font-size:12px;">${dq.allBonusClaimed ? "✓ " : ""}${GIFT_HTML} ${escapeHtml(i18n.t("dq_bonus_label"))}</div>
               <div class="list-card-sub">${bonusRewardText}</div>
@@ -1876,14 +1876,14 @@ window.GameModules.register("ui", (GM) => {
       <div class="list-card"><strong>${i18n.t("lang")}</strong><div style="display:flex; gap:4px;">${["ru","en","tr"].map(l => `<button class="btn btn-sm ${i18n.getLang() === l ? "btn-amber" : ""}" data-set-lang="${l}" type="button" aria-pressed="${i18n.getLang() === l}">${l.toUpperCase()}</button>`).join("")}</div></div>
       <div class="list-card"><strong>${i18n.t("sound")}</strong><button class="btn btn-sm" id="set-snd">${s.soundOn ? i18n.t("on") : i18n.t("off")}</button></div>
       <div class="list-card"><strong>${i18n.t("save_now")}</strong><div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end;"><button class="btn btn-green btn-sm" id="set-save" type="button" aria-label="${escapeHtml(i18n.t("save_now"))}">💾</button><button class="btn btn-sm" id="set-export" type="button">${i18n.t("save_export_btn")}</button><button class="btn btn-sm" id="set-import" type="button">${i18n.t("save_import_btn")}</button></div></div>
-      <div class="list-card" style="flex-direction:column; align-items:stretch; gap:5px;">
+      <div class="list-card list-card--stacked">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
           <strong>🎄 ${escapeHtml(i18n.t("ev_reset_btn"))}</strong>
           <button class="btn btn-amber btn-sm" id="set-reset-event" type="button">🔄 ${escapeHtml(i18n.t("ev_reset_btn"))}</button>
         </div>
         <div style="font-size:11px; color:var(--muted);">${escapeHtml(i18n.t("ev_reset_desc"))}</div>
       </div>
-      <div class="list-card" style="flex-direction:column; align-items:stretch; gap:6px;">
+      <div class="list-card list-card--stacked">
         <strong>${i18n.t("ref_section")}</strong>
         <button class="btn btn-amber btn-sm" id="set-share" type="button">📤 ${i18n.t("share_btn")}</button>
         ${refUrl ? `<div style="display:flex; gap:6px; align-items:center;">
@@ -1897,7 +1897,7 @@ window.GameModules.register("ui", (GM) => {
         ${s.referrerId ? `<div style="font-size:12px;">${i18n.t("ref_invited_by")}: <strong>#${escapeHtml(s.referrerId)}</strong></div>` : ""}
         <div style="font-size:11px; color:var(--muted);">${i18n.t("ref_honest_note")}</div>
       </div>
-      ${channelUrl ? `<div class="list-card" style="flex-direction:column; align-items:stretch; gap:5px;">
+      ${channelUrl ? `<div class="list-card list-card--stacked">
         <button class="btn btn-sm channel-btn" id="set-channel" type="button">📢 ${escapeHtml(i18n.t("channel_btn"))}</button>
         <div style="font-size:11px; color:var(--muted);">${escapeHtml(i18n.t("channel_desc"))}</div>
       </div>` : ""}
