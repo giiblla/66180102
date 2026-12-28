@@ -754,17 +754,15 @@ window.GameModules.register("ui", (GM) => {
     const s = core.state;
     const gain = core.getPendingPaws();
     const box = document.createElement("div");
-    box.className = "zone-panel";
-    box.style.marginTop = "0";
-    box.style.marginBottom = "10px";
+    box.className = "zone-panel fair-prestige";
     box.innerHTML = `
-      <h3 style="margin:0 0 4px;">${FAIR_HTML} ${i18n.t("fair_title")}</h3>
-      <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">${i18n.t("fair_desc")}</div>
-      <div class="row-between">
-        <strong>${PAW_HTML} ${s.goldenPaws} (+${gain})</strong>
+      <h3>${FAIR_HTML} ${i18n.t("fair_title")}</h3>
+      <p class="fair-prestige-desc">${i18n.t("fair_desc")}</p>
+      <div class="fair-prestige-reward">
+        <strong class="fair-prestige-balance">${PAW_HTML} ${s.goldenPaws}</strong>
         <button class="btn btn-amber" id="fair-reset" ${gain > 0 ? "" : "disabled"}>${i18n.t("fair_btn")} +${gain} ${PAW_HTML}</button>
       </div>
-      ${gain === 0 ? `<div style="font-size:11px; color:var(--muted); margin-top:6px;">${i18n.t("fair_need")} (${core.fmt(s.runEarned)}/150K)</div>` : ""}
+      ${gain === 0 ? `<p class="fair-prestige-need">${i18n.t("fair_need")} (${core.fmt(s.runEarned)}/150K)</p>` : ""}
       ${s.talents.paw_auto ? `<div class="row-between" style="margin-top:8px;"><span>${i18n.t("auto_mgr")}</span><button class="toggle-btn ${s.autoManagerEnabled ? "on" : ""}" id="fair-auto">${s.autoManagerEnabled ? i18n.t("on") : i18n.t("off")}</button></div>` : ""}
     `;
     vp.appendChild(box);
@@ -787,9 +785,7 @@ window.GameModules.register("ui", (GM) => {
       const dq = core.getDailyQuests();
       if (dq) {
         const qBox = document.createElement("div");
-        qBox.className = "zone-panel";
-        qBox.style.marginTop = "0";
-        qBox.style.marginBottom = "10px";
+        qBox.className = "zone-panel fair-quests";
         const labelFor = (item) => {
           const tpl = item.id === "coins" ? i18n.t("dq_coins") : (item.id === "taps" ? i18n.t("dq_taps") : i18n.t("dq_orders"));
           return tpl.replace("{n}", core.fmt(item.target));
@@ -799,14 +795,14 @@ window.GameModules.register("ui", (GM) => {
           const actionHtml = it.claimed
             ? `<span class="reward-badge-claimed" aria-label="${escapeHtml(i18n.t("dq_claimed"))}">✓ ${escapeHtml(i18n.t("dq_claimed"))}</span>`
             : `<button class="btn btn-green btn-sm" data-dq="${it.id}" ${it.done ? "" : "disabled"}>${escapeHtml(i18n.t("dq_claim"))} +${core.fmt(it.rewardCoins)}</button>`;
-          return `<div class="list-card list-card--stacked${it.claimed ? " reward-claimed" : (it.done ? " reward-active" : "")}" style="margin-top:6px;">
-            <div class="row-between">
-              <strong style="font-size:12px;">${it.claimed ? "✓ " : ""}${escapeHtml(labelFor(it))}</strong>
-              <span style="font-size:11px; color:${it.claimed ? "#166534" : "var(--muted)"};">${core.fmt(Math.min(it.progress, it.target))}/${core.fmt(it.target)}</span>
+          return `<div class="list-card list-card--stacked fair-quest${it.claimed ? " reward-claimed" : (it.done ? " reward-active" : "")}">
+            <div class="fair-quest-row">
+              <strong>${escapeHtml(labelFor(it))}</strong>
+              <span class="fair-quest-value">${core.fmt(Math.min(it.progress, it.target))}/${core.fmt(it.target)}</span>
             </div>
-            <div class="pbar"><div class="pbar-fill" style="width:${pct}%"></div></div>
-            <div class="row-between">
-              <span style="font-size:11px; color:${it.claimed ? "#166534" : "var(--muted)"};">${COIN_HTML} +${core.fmt(it.rewardCoins)}</span>
+            <div class="pbar" role="progressbar" aria-label="${escapeHtml(labelFor(it))}" aria-valuenow="${pct}"><div class="pbar-fill" style="width:${pct}%"></div></div>
+            <div class="fair-quest-row">
+              <span class="fair-quest-value">${COIN_HTML} +${core.fmt(it.rewardCoins)}</span>
               ${actionHtml}
             </div>
           </div>`;
@@ -814,10 +810,10 @@ window.GameModules.register("ui", (GM) => {
         const bonusRewardText = dq.bonusPaws > 0 ? `+${dq.bonusPaws} ${PAW_HTML}` : `+${core.fmt(dq.bonusCoins)} ${COIN_HTML}`;
         const bonusBtnText = dq.allBonusClaimed ? i18n.t("dq_claimed") : `${i18n.t("dq_claim")} ${dq.bonusPaws > 0 ? "+" + dq.bonusPaws + " " + PAW_HTML : "+" + core.fmt(dq.bonusCoins)}`;
         qBox.innerHTML = `
-          <h3 style="margin:0 0 2px;">${ORDERS_HTML} ${i18n.t("dq_title")}</h3>
-          <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">${i18n.t("dq_weekly_label").replace("{c}", String(dq.weeklyCompletedDays))}</div>
-          ${rowsHtml}
-          <div class="list-card list-card--status${dq.allBonusClaimed ? " reward-claimed" : (dq.allClaimed ? " reward-active" : "")}" style="margin-top:6px;">
+          <h3>${ORDERS_HTML} ${i18n.t("dq_title")}</h3>
+          <p class="fair-quest-streak">${i18n.t("dq_weekly_label").replace("{c}", String(dq.weeklyCompletedDays))}</p>
+          <div class="fair-quest-list">${rowsHtml}</div>
+          <div class="list-card list-card--status fair-quest-bonus${dq.allBonusClaimed ? " reward-claimed" : (dq.allClaimed ? " reward-active" : "")}">
             <div class="list-card-info">
               <div class="list-card-title" style="font-size:12px;">${dq.allBonusClaimed ? "✓ " : ""}${GIFT_HTML} ${escapeHtml(i18n.t("dq_bonus_label"))}</div>
               <div class="list-card-sub">${bonusRewardText}</div>
@@ -1394,8 +1390,8 @@ window.GameModules.register("ui", (GM) => {
     const now = Date.now();
     let html = s.labSlots.map((sl, idx) => {
       if (!sl) {
-        return `<div class="list-card"><div class="list-card-info"><div class="list-card-title">${i18n.t("lab_slot")} ${idx + 1}</div>
-          <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:4px;">
+        return `<div class="list-card lab-card"><div class="list-card-info"><div class="list-card-title">${i18n.t("lab_slot")} ${idx + 1}</div>
+          <div class="lab-options">
             ${data.LAB_OPTIONS.map(o => {
               const cost = typeof core.getLabCost === "function" ? core.getLabCost(o) : (o.cost || 500);
               return `<button class="btn btn-sm" data-lab="${idx}:${o.id}" ${s.coins < cost ? "disabled" : ""}>${escapeHtml(locName(o))} · ${core.fmt(cost)} ${COIN_HTML}</button>`;
@@ -1792,7 +1788,7 @@ window.GameModules.register("ui", (GM) => {
       updateLeaderboardRefreshBtn();
       if (!res || !res.ok) {
         const msg = res && res.reason === "offline" ? i18n.t("lb_offline") : i18n.t("lb_unavailable");
-        curBox.innerHTML = `<div style="margin-bottom:8px;">${msg}</div>
+        curBox.innerHTML = `<div class="state-empty leaderboard-status">${msg}</div>
           <div class="list-card"><strong>⭐ ${escapeHtml(i18n.t("lb_you"))}</strong><span>🐾 ${s.totalGoldenPaws}</span></div>
           <button class="btn btn-sm lb-refresh-btn" id="lb-retry" type="button" style="margin-top:8px;">${i18n.t("lb_retry")}</button>`;
         const retryBtn = $("lb-retry");
@@ -1804,7 +1800,7 @@ window.GameModules.register("ui", (GM) => {
         return;
       }
       if (!res.entries || res.entries.length === 0) {
-        curBox.innerHTML = `<div>${i18n.t("lb_empty")}</div>`;
+        curBox.innerHTML = `<div class="state-empty">${i18n.t("lb_empty")}</div>`;
         return;
       }
       curBox.innerHTML = res.entries.map(r => {
@@ -1819,7 +1815,7 @@ window.GameModules.register("ui", (GM) => {
       const curBox = $("lb-content");
       if (!curBox) return;
       updateLeaderboardRefreshBtn();
-      curBox.innerHTML = `<div style="margin-bottom:8px;">${i18n.t("lb_unavailable")}</div>
+      curBox.innerHTML = `<div class="state-empty leaderboard-status">${i18n.t("lb_unavailable")}</div>
         <button class="btn btn-sm lb-refresh-btn" id="lb-retry" type="button">${i18n.t("lb_retry")}</button>`;
       const retryBtn = $("lb-retry");
       if (retryBtn) retryBtn.onclick = () => {
@@ -1872,9 +1868,9 @@ window.GameModules.register("ui", (GM) => {
     const channelUrl = sdk && typeof sdk.getChannelUrl === "function" ? sdk.getChannelUrl() : "";
     const shareMsg = i18n.t("share_text").replace("{paws}", String(s.totalGoldenPaws || 0));
     openModal(i18n.t("settings_title"), `
-      <div class="list-card"><strong>${i18n.t("lang")}</strong><div style="display:flex; gap:4px;">${["ru","en","tr"].map(l => `<button class="btn btn-sm ${i18n.getLang() === l ? "btn-amber" : ""}" data-set-lang="${l}" type="button" aria-pressed="${i18n.getLang() === l}">${l.toUpperCase()}</button>`).join("")}</div></div>
+      <div class="list-card settings-row"><strong>${i18n.t("lang")}</strong><div class="settings-actions">${["ru","en","tr"].map(l => `<button class="btn btn-sm ${i18n.getLang() === l ? "btn-amber" : ""}" data-set-lang="${l}" type="button" aria-pressed="${i18n.getLang() === l}">${l.toUpperCase()}</button>`).join("")}</div></div>
       <div class="list-card"><strong>${i18n.t("sound")}</strong><button class="btn btn-sm" id="set-snd">${s.soundOn ? i18n.t("on") : i18n.t("off")}</button></div>
-      <div class="list-card"><strong>${i18n.t("save_now")}</strong><div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end;"><button class="btn btn-green btn-sm" id="set-save" type="button" aria-label="${escapeHtml(i18n.t("save_now"))}">💾</button><button class="btn btn-sm" id="set-export" type="button">${i18n.t("save_export_btn")}</button><button class="btn btn-sm" id="set-import" type="button">${i18n.t("save_import_btn")}</button></div></div>
+      <div class="list-card settings-row"><strong>${i18n.t("save_now")}</strong><div class="settings-actions"><button class="btn btn-green btn-sm" id="set-save" type="button" aria-label="${escapeHtml(i18n.t("save_now"))}">💾</button><button class="btn btn-sm" id="set-export" type="button">${i18n.t("save_export_btn")}</button><button class="btn btn-sm" id="set-import" type="button">${i18n.t("save_import_btn")}</button></div></div>
       <div class="list-card list-card--stacked">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
           <strong>🎄 ${escapeHtml(i18n.t("ev_reset_btn"))}</strong>

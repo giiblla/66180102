@@ -2510,3 +2510,90 @@ body::before {
   .wb-node-name { font-size:8.5px; line-height:1.08; }
   .wb-node-img { width:30px; height:30px; }
 }
+
+.lab-card {
+  background: linear-gradient(140deg, #f3fbef, #fffdf6);
+  border-color: #708453;
+}
+.lab-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.lab-options .btn, .settings-actions .btn { min-height: 40px; white-space: normal; }
+.leaderboard-status { margin-bottom: 10px; }
+#lb-content .list-card strong { min-width: 0; overflow-wrap: anywhere; }
+#lb-content .list-card span { flex-shrink: 0; }
+.fair-prestige,
+.fair-quests {
+  margin: 0 0 12px;
+  padding: 14px;
+}
+.fair-prestige {
+  background: linear-gradient(145deg, #fff7dc, #ffe2aa);
+}
+.fair-prestige h3,
+.fair-quests h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.fair-prestige-desc,
+.fair-prestige-need,
+.fair-quest-streak {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.fair-prestige-reward,
+.fair-quest-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fair-prestige-reward {
+  margin-top: 12px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .6);
+}
+.fair-prestige-balance {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.fair-prestige-reward .btn,
+.fair-quests .btn {
+  min-height: 36px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.fair-quest-list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+.fair-quests .fair-quest {
+  margin: 0;
+  gap: 8px;
+}
+.fair-quest-row strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.fair-quest-value {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.fair-quest.reward-claimed .fair-quest-value {
+  color: #166534;
+}
+.fair-quests .fair-quest-bonus {
+  flex-wrap: wrap;
+  margin-bottom: 0;
+}
