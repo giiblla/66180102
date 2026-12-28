@@ -2597,3 +2597,29 @@ body::before {
   flex-wrap: wrap;
   margin-bottom: 0;
 }
+
+#top-bar .top-left,
+#top-bar .top-right {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+#top-bar :is(.coin-pill, .paw-pill, .sf-pill) {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 540px) {
+  #top-bar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  #top-bar .top-right {
+    justify-content: space-between;
+    padding-inline: 0;
+  }
+  #top-bar .hdr-icon-btn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    flex-basis: 40px;
+  }
+}
