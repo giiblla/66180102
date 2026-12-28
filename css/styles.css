@@ -1593,6 +1593,7 @@ body::before {
 
 @media (max-width: 400px) {
   #top-bar {
+    grid-template-columns: 1fr;
     gap: 4px;
     padding: calc(6px + max(env(safe-area-inset-top), var(--tg-safe-top, 0px))) 6px 6px;
   }
@@ -1600,6 +1601,9 @@ body::before {
   .top-right {
     gap: 3px;
   }
+  .top-left { width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .top-left::-webkit-scrollbar { display: none; }
+  .top-right { width: 100%; justify-content: flex-start; overflow-x: auto; padding-left: 0; }
   .coin-pill,
   .paw-pill {
     padding: 3px 7px;
