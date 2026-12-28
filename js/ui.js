@@ -333,9 +333,13 @@ window.GameModules.register("ui", (GM) => {
   const themed = z => z.region === 'farm' && core.state.theme !== 'classic';
   const art = z => {
     const theme = themed(z) ? core.state.theme : 'classic';
-    return 'assets/fresh/handmade_' + theme + '_' + z.id + '.webp';
+    return 'assets/fresh/' + theme + '_' + z.id + '.webp';
   };
   const product = z => '<img class="product" alt="" src="' + art(z) + '">';
+  const signProduct = z => {
+    const theme = themed(z) ? core.state.theme : 'classic';
+    return '<img class="product" alt="" src="assets/fresh/handmade_' + theme + '_' + z.id + '.webp">';
+  };
   const plots = [[105,124],[336,169],[91,301],[322,346],[105,478],[336,523],[91,655],[322,700],[105,832],[336,877],[91,1009],[322,1054],[105,1186],[336,1231],[91,1363],[322,1408],[105,1540],[336,1585],[91,1717],[322,1762],[105,1894],[113,129],[334,176],[92,308],[323,354],[112,480],[343,533]];
   const farmSize = () => data.ZONES.filter(z=>z.region === "farm").length;
   const coatImage = id => `assets/village/${id}_work.svg`;
@@ -407,7 +411,7 @@ window.GameModules.register("ui", (GM) => {
       plot.style.top = (y-120)*100/h+'%';
       plot.innerHTML = `<button class="premises" type="button">
         <img class="cottage" src="assets/village/${theme}_${z.id}.webp" alt="">
-        <span class="sign"><span class="sign-product">${product(z)}</span><b>${escapeHtml(core.zoneName(z.id))}</b>
+        <span class="sign"><span class="sign-product">${signProduct(z)}</span><b>${escapeHtml(core.zoneName(z.id))}</b>
         ${zs.unlocked ? `<small>${i18n.t('lvl')} ${zs.level} · ${BOX_HTML} <span id="count-${z.id}">${s.stock[z.id] || 0}</span></small><i><em id="mp-${z.id}"></em></i>` : `<small>${LOCK_HTML} ${core.fmt(z.unlockCost)} ${COIN_HTML}</small>`}</span></button>
         ${zs.unlocked ? `<span class="smoke"></span><button type="button" class="artisan" aria-label="${escapeHtml(i18n.t('help_cat')+' · '+core.zoneName(z.id))}"><img alt="" src="${coatImage(s.coat)}"></button>`:''}`;
       plot.querySelector('.premises').onclick = () => {
