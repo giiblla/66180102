@@ -98,6 +98,7 @@ window.GameModules.register("sdk", (GM) => {
     const i18n = GM.get("i18n");
     const t = (k, fb) => (i18n && typeof i18n.t === "function" ? i18n.t(k) : fb);
     return [
+      { id: "moon_20", icon: "◆", stars: 25, price: "25 ★", title: t("moon_pack", "20 Moon Crystals"), desc: t("moon_desc", "") },
       { id: "paws_10",      icon: "🐾", stars: 15, price: "15 ★", title: t("products.paws_10.title", "10 Golden Paws"),      desc: t("products.paws_10.desc", "") },
       { id: "starter_pack", icon: "🎁", stars: 25, price: "25 ★", title: t("products.starter_pack.title", "Starter Pack"),   desc: t("products.starter_pack.desc", "") },
       { id: "paws_50",      icon: "💎", stars: 50, price: "50 ★", title: t("products.paws_50.title", "50 Golden Paws"),      desc: t("products.paws_50.desc", "") },

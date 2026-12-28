@@ -2810,6 +2810,37 @@ body::before {
 .sev-goal-reward .btn { min-height: 36px; }
 .sev-board .sev-bonus { border-color: #dac28f; background: #fff7e6; }
 
+.moon-options { display:grid; gap:9px; margin-bottom:16px; }
+.theme-option {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  min-height:46px;
+  border:1px solid #6e452644;
+  border-radius:14px;
+  padding:10px;
+  background:linear-gradient(120deg,#ffeab3,#f9c278);
+  font-weight:800;
+  color:#342131;
+  cursor:pointer;
+}
+.theme-option:disabled { cursor:default; }
+.theme-option b { padding:5px 9px; border-radius:14px; background:#ffffffbc; color:#342131; }
+.theme-option[data-skin=aurora], #app[data-theme=aurora] :is(#top-bar,#bottom-nav) {
+  background:linear-gradient(122deg,#202852,#24627a 50%,#78dfbd);
+}
+.theme-option[data-skin=aurora] { color:white; }
+.theme-option[data-skin=cherry], #app[data-theme=cherry] :is(#top-bar,#bottom-nav) {
+  background:linear-gradient(120deg,#ffdada,#f49bb0 68%,#ffcdb1);
+}
+#app[data-theme=aurora] { background:linear-gradient(#c0e8e7,#d1d9fa); --border:#34385e; }
+#app[data-theme=cherry] { background:linear-gradient(#ffebee,#ffe6cd); --border:#763d53; }
+#app[data-theme=aurora] .ice-grid { background:#645594; border-color:#93f7d8; }
+#app[data-theme=cherry] .ice-grid { background:#bf6d87; border-color:#ffdfdf; }
+#app[data-theme=cherry] .ice-grid .trail { background:#ffbacd; }
+#app[data-theme=aurora] .ice-grid .trail { background:#9dffcc; }
+#app[data-theme=cherry] .ice-mail { background-image:linear-gradient(140deg,#683556dd,#382d54dd),url('../assets/newyear_map_bg.jpg'); }
+#app[data-theme=aurora] .ice-mail { background-image:linear-gradient(140deg,#432c71cc,#0a615acc),url('../assets/newyear_map_bg.jpg'); }
 .ice-mail {
   width: min(100%, 520px);
   margin: 0 auto;

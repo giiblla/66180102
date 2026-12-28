@@ -258,16 +258,49 @@ test("resetEventState resets event progress and optionally winter_greenhouse whi
   assert.equal(core.state.ownedHelpers.h_barista, 3);
 });
 
+test('Moon crystals, hint spending, prestige, offline cap and legacy awards', () => {
+  const {core} = loadGame('?event=newyear_2027');
+  const s = core.state;
+  const grant = {chargeId:'moon-test',productId:'moon_20'};
+  assert.equal(core.applyGrants([grant, grant]), 1);
+  assert.equal(s.crystals, 20);
+  assert.ok(core.selectTheme('aurora'));
+  core.selectTheme('aurora');
+  assert.equal(s.crystals, 12);
+  assert.equal(core.iceHint(0,''), null);
+  assert.ok(core.buyHints());
+  assert.equal(core.iceHint(0,'X'), null);
+  assert.equal(s.hints, 3);
+  assert.equal(core.iceHint(0,''), 'D');
+  s.runEarned = 150000;
+  assert.ok(core.doPrestige());
+  assert.equal(s.crystals, 11);
+  assert.equal(s.hints, 2);
+  assert.equal(s.theme, 'aurora');
+  s.unlockedBranches.winter_greenhouse = true;
+  const start = Date.now();
+  assert.equal(core.harvestCrystals(start), 0);
+  assert.equal(core.harvestCrystals(start + core.crystalPeriod - 1), 0);
+  assert.equal(core.harvestCrystals(start + core.crystalPeriod), 1);
+  assert.equal(core.harvestCrystals(start + core.crystalPeriod * 9), 3);
+  assert.equal(core.harvestCrystals(start + core.crystalPeriod * 9), 0);
+  const legacy = JSON.parse(JSON.stringify(s));
+  legacy.eventProgress.newyear_2027.bakery.deliveries = 30;
+  const migrated = core.migrateState(legacy);
+  assert.equal(migrated.crystals, 25);
+  assert.equal(core.migrateState(migrated).crystals, 25);
+});
+
 test('Ice Mail: normal and star paths, replay safety, unlocks and migration', () => {
   const { core } = loadGame('?event=newyear_2027');
   const game = core.getSeasonalBakeryState();
-  const solutions = [["RL","DRUL"],["UR","RLUR"],["URL","RDRUL"],["LRU","LULUR"],["DRUL","URDLUL"],["DRUD","DRULDR"],["RUDLU","UDRUDLU"],["UDRUL","ULRDRUL"],["ULRDLU","ULDURDLU"],["DLRDUL","DRDRUDLU"],["URULDRU","LDRURLDRU"],["RLDULUD","DLRULDLUD"],["LDURDLR","LDRULURDR"],["URLDRDL","URDULDRDL"],["RLURLDR","RLURDULDR"],["LURDULDR","DULURDULDR"],["DLDULDRU","DLDLRULDRU"],["LURUDRUL","LURURLDRUL"],["UDRURLDLU","ULRDRURLDLU"],["UDLURDRLU","URLDLURDRLU"],["LRDRLDURD","LRDRLDLRURD"],["DRURURLDRD","URDLURURLDRD"],["DURDULDURD","DURDRULURURD"],["ULURDRLDUL","LRULURDRLDUL"],["LULDRDLRULD","DULULDRDLRULD"],["URULDLURDUL","LRDLURULDLURL"],["ULULURLDRUL","ULULURDRLDRUL"],["LDLURDLRULDR","LDLUDLDRURULDR"],["LDRLULDRULUL","LDRLULURDRURDU"],["DRULULDRDLUL","DRULUDRURUDLUL"]];
+  const solutions = [["RL","DRUL"],["UR","RLUR"],["URL","RDRUL"],["LRU","LULUR"],["DRUL","URDLUL"],["DRUD","DRULDR"],["RUDLU","UDRUDLU"],["UDRUL","ULRDRUL"],["ULRDLU","ULDURDLU"],["DLRDUL","DRDRUDLU"],["URULDRU","LDRURLDRU"],["RLDULUD","DLRULDLUD"],["LDURDLR","LDRULURDR"],["URLDRDL","URDULDRDL"],["RLURLDR","RLURDULDR"],["LURDULDR","DULURDULDR"],["DLDULDRU","DLDLRULDRU"],["LURUDRUL","LURURLDRUL"],["UDRURLDLU","ULRDRURLDLU"],["UDLURDRLU","URLDLURDRLU"],["LRDRLDURD","LRDRLDLRURD"],["DRURURLDRD","URDLURURLDRD"],["DURDULDURD","DURDRULURURD"],["ULURDRLDUL","LRULURDRLDUL"],["LULDRDLRULD","DULULDRDLRULD"],["URULDLURDUL","LRDLURULDLURL"],["ULULURLDRUL","ULULURDRLDRUL"],["LDLURDLRULDR","LDLUDLDRURULDR"],["LDRLULDRULUL","LDRLULURDRURDU"],["DRULULDRDLUL","DRULUDRURUDLUL"],["LDRDRLULDRD","LDULRDRLULDRD"],["DURULRDRDLU","DRLURULRDRDLU"],["RUDLULURDUL","RURLDLULURDUL"],["DLDRLURULDU","DLDRUDLURULDU"],["RLURLDRDLUL","RLURDULDRDLUL"],["DLRULURULRDL","DLUDRULURULRDL"],["LULDRDLURULU","DULULDRDLURULU"],["DRURULURDLUD","ULRDRURULURDLD"],["DLUDRUDLDLDL","DLUDRULRDLDLDL"],["ULRDLDRULDUR","ULRDLDRULDRLUR"],["ULULDRDLRULUL","ULULURULDLRULUL"],["DRURDRULDLRUL","DRURDRULDLDURUL"],["RULULRDRURULD","RULULRDRDRLURUD"],["ULULUDRDULDLU","ULULURLDRDULDLU"],["RDRDLUDRULURU","RLDRURDRDRULURU"],["RULDRURDRLDRUL","RDRDLULURLDRDRUL"],["URDLULDLDLRURU","LRURDLULDLDLRURU"],["DLDRURUDLULURU","DLDRURULRDLULURU"],["ULDLUDRDLRULDRU","ULDLURLDRDLRULDRU"],["ULULDLRDLDURULD","ULULDLUDRDLDURULD"],["ULURDLULDURDRLD","ULURDLULDURDRDRLD"],["ULUDRURURDLDLDR","ULUDRURURDLDRULDR"],["ULULRDRDLULDLRUR","LDULULRDRDLULDLRUR"],["DRDLDLDURDRDLURU","DRDLDLDRLURDRDLURU"],["RULDLULURDRUDLDU","RULDLULURDRUDLDRLU"],["ULDLDLRULULULDRL","LRULULDLDURULULDRL"],["RDLDRLURDRLDRL","DURDLDRLURDRLDRL"],["ULULDRURULDRULD","ULULDRURDLULDRULD"],["RURLURURDULDLU","RURULRULURDULDLU"],["URULULURLDRUDR","URULULURDLRURUDR"]];
   assert.equal(core.finishRoute(1, solutions[1][0]), null);
   assert.equal(core.finishRoute(0, 'X'), null);
   assert.equal(core.finishRoute(0, 'RLUDU'), null);
   solutions.forEach(([direct, detour], i) => {
-    assert.equal(core.finishRoute(i, direct).reward, 40 + i * 10);
-    assert.equal(core.finishRoute(i, detour).reward, 75);
+    assert.equal(core.finishRoute(i, direct).reward, [29, 59].includes(i) ? 10 : 0);
+    assert.equal(core.finishRoute(i, detour).reward, 0);
     assert.equal(core.finishRoute(i, detour), null);
     assert.equal(game.bakery.deliveries, i + 1);
     assert.equal(core.isBranchUnlocked("winter_greenhouse"), i >= 11);
@@ -275,8 +308,10 @@ test('Ice Mail: normal and star paths, replay safety, unlocks and migration', ()
   assert.ok(core.isBranchUnlocked('winter_greenhouse'));
   assert.equal(game.bakery.nodes.AC.unlocked, false);
   const restored = core.migrateState(JSON.parse(JSON.stringify(core.state)));
-  assert.equal(restored.eventProgress.newyear_2027.bakery.medals, 2 ** solutions.length - 1);
+  assert.equal(restored.eventProgress.newyear_2027.bakery.medals, 2 ** 30 - 1);
   assert.equal(restored.eventProgress.newyear_2027.bakery.deliveries, solutions.length);
+  assert.equal(restored.eventProgress.newyear_2027.bakery.extraMedals, 2 ** 30 - 1);
+  assert.equal(restored.crystals, 20);
 });
 
 console.log(`\nEvents tests: ${passed} pass, 0 fail`);

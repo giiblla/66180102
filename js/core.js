@@ -137,6 +137,8 @@ window.GameModules.register("core", (GM) => {
         weeklyCompletedDays: 0,
         weeklyClaimedDay: ""
       },
+      crystals: 0, hints: 0, crystalSince: 0, mailAwards: 0,
+      theme: 'classic', themes: ['classic'],
       unlockedBranches: {},
       eventProgress: {},
       onboardStep: 1,
@@ -301,7 +303,8 @@ window.GameModules.register("core", (GM) => {
             distWeights,
             nodes,
             deliveries: Number.isInteger(rb.deliveries) ? Math.min(iceRoutes.length, Math.max(0, rb.deliveries)) : 0,
-            medals: Number.isInteger(rb.medals) ? rb.medals & ((1 << iceRoutes.length) - 1) : 0,
+            medals: Number.isInteger(rb.medals) ? rb.medals & 0x3fffffff : 0,
+            extraMedals: Number.isInteger(rb.extraMedals) ? rb.extraMedals & 0x3fffffff : 0,
             completedFinale: Boolean(rb.completedFinale)
           };
         }
@@ -346,6 +349,15 @@ window.GameModules.register("core", (GM) => {
         weeklyClaimedDay: typeof rq.weeklyClaimedDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rq.weeklyClaimedDay) ? rq.weeklyClaimedDay : ""
       };
     }
+
+    for (const key of ['crystals', 'hints', 'crystalSince', 'mailAwards']) {
+      if (Number.isSafeInteger(raw[key]) && raw[key] >= 0) s[key] = raw[key];
+    }
+    s.mailAwards = Math.min(2, s.mailAwards);
+    s.themes = Object.keys(themes).filter(id => id === 'classic' || (Array.isArray(raw.themes) && raw.themes.includes(id)));
+    if (s.themes.includes(raw.theme)) s.theme = raw.theme;
+    if (s.unlockedBranches.winter_greenhouse && !s.crystalSince) s.crystalSince = Date.now();
+    creditMailMilestones(s, s.eventProgress.newyear_2027?.bakery?.deliveries || 0);
 
     // Ensure wheat is always unlocked
     if (!s.zones.wheat.unlocked) {
@@ -475,6 +487,11 @@ window.GameModules.register("core", (GM) => {
 
 
   function grantPurchase(productId) {
+    if (productId === 'moon_20') {
+      state.crystals += 20;
+      saveGame(true);
+      return true;
+    }
     if (productId === "paws_10") {
       state.goldenPaws += 10;
       state.totalGoldenPaws += 10;
@@ -531,6 +548,8 @@ window.GameModules.register("core", (GM) => {
           continue;
         }
         state.noAds = true;
+      } else if (g.productId === 'moon_20') {
+        state.crystals += 20;
       } else if (g.productId === "paws_10") {
         state.goldenPaws += 10;
         state.totalGoldenPaws += 10;
@@ -1547,6 +1566,54 @@ window.GameModules.register("core", (GM) => {
     }
   }
 
+  const crystalPeriod = 72 * 60 * 60 * 1000;
+  const themes = { classic: 0, aurora: 8, cherry: 12 };
+
+  function creditMailMilestones(player, count) {
+    const previous = player.mailAwards;
+    if (count >= 30) player.mailAwards = Math.max(player.mailAwards, 1);
+    if (count >= 60) player.mailAwards = 2;
+    const amount = (player.mailAwards - previous) * 10;
+    player.crystals += amount;
+    return amount;
+  }
+
+  function harvestCrystals(now = Date.now()) {
+    if (!isBranchUnlocked('winter_greenhouse') || !Number.isSafeInteger(now)) return 0;
+    if (!state.crystalSince) state.crystalSince = now;
+    const periods = Math.floor((now - state.crystalSince) / crystalPeriod);
+    if (periods < 1) return 0;
+    const amount = Math.min(3, periods);
+    state.crystalSince += periods * crystalPeriod;
+    state.crystals += amount;
+    saveGame();
+    return amount;
+  }
+
+  function selectTheme(id) {
+    if (!Object.hasOwn(themes, id)) return false;
+    if (!state.themes.includes(id)) {
+      if (state.crystals < themes[id]) return false;
+      state.crystals -= themes[id];
+      state.themes.push(id);
+    }
+    state.theme = id;
+    saveGame(true);
+    return true;
+  }
+
+  function buyHints() {
+    if (state.crystals < 1) return false;
+    state.crystals--;
+    addHints();
+    return true;
+  }
+
+  function addHints() {
+    state.hints += 3;
+    saveGame(true);
+  }
+
   const iceRoutes = [
     {"start":6,"end":5,"star":23,"items":[8],"walls":[4,3,20,24],"limit":4},
     {"start":15,"end":6,"star":16,"items":[10],"walls":[7,17,0,20],"limit":4},
@@ -1577,7 +1644,37 @@ window.GameModules.register("core", (GM) => {
     {"size":7,"start":47,"end":7,"star":18,"items":[37,0,8,1],"walls":[4,13,45,2,19,5,10,22,41],"limit":13},
     {"size":7,"start":6,"end":20,"star":21,"items":[37,10,41,40],"walls":[16,3,29,25,31,48,9,44,8],"limit":14},
     {"size":7,"start":13,"end":3,"star":43,"items":[22,16,24,41],"walls":[34,11,6,46,2,45,47,28,38],"limit":14},
-    {"size":7,"start":4,"end":3,"star":31,"items":[48,8,39,12],"walls":[34,13,45,23,35,5,14,2,24],"limit":14}
+    {"size":7,"start":4,"end":3,"star":31,"items":[48,8,39,12],"walls":[34,13,45,23,35,5,14,2,24],"limit":14},
+    {"size":7,"start":25,"end":16,"star":15,"items":[48,46,3,38],"walls":[19,35,28,45,41,43,23,10,22,34,14],"limit":13},
+    {"size":7,"start":14,"end":26,"star":46,"items":[35,2,42,15],"walls":[7,19,37,38,47,32,6,25,39,41,30],"limit":13},
+    {"size":7,"start":45,"end":0,"star":41,"items":[29,40,18,1],"walls":[38,9,31,32,48,12,42,5,33,8,15],"limit":13},
+    {"size":7,"start":17,"end":0,"star":41,"items":[6,19,46,21],"walls":[34,12,9,31,43,11,40,8,22,36,29],"limit":13},
+    {"size":7,"start":14,"end":28,"star":43,"items":[15,0,1,18],"walls":[46,2,34,27,3,25,44,42,45,26,6],"limit":13},
+    {"size":7,"start":31,"end":11,"star":35,"items":[12,48,1,43],"walls":[14,15,20,9,23,39,10,28,36,40,32],"limit":14},
+    {"size":7,"start":27,"end":1,"star":34,"items":[42,7,35,23],"walls":[10,14,47,28,11,39,33,20,29,40,22],"limit":14},
+    {"size":7,"start":17,"end":15,"star":2,"items":[33,12,34,1],"walls":[47,22,30,7,18,16,0,25,20,28,4],"limit":14},
+    {"size":7,"start":16,"end":42,"star":4,"items":[25,7,6,39],"walls":[3,15,9,30,36,28,32,37,41,47,29],"limit":14},
+    {"size":7,"start":9,"end":18,"star":43,"items":[24,0,42,22],"walls":[6,46,45,7,19,32,41,8,44,36,27],"limit":14},
+    {"size":7,"start":48,"end":21,"star":3,"items":[30,42,40,44],"walls":[1,35,20,4,7,19,38,18,26,0,34],"limit":15},
+    {"size":7,"start":35,"end":2,"star":21,"items":[10,7,32,13],"walls":[23,24,16,33,1,17,28,11,25,0,46],"limit":15},
+    {"size":7,"start":28,"end":26,"star":48,"items":[0,1,5,31],"walls":[2,43,27,35,40,7,3,16,17,4,33],"limit":15},
+    {"size":7,"start":41,"end":28,"star":1,"items":[23,44,40,0],"walls":[21,6,47,30,8,48,9,20,10,13,3],"limit":15},
+    {"size":7,"start":14,"end":6,"star":31,"items":[15,41,39,12],"walls":[45,0,40,23,20,27,11,32,5,25,10],"limit":15},
+    {"size":8,"start":20,"end":26,"star":33,"items":[43,39,3,32,2],"walls":[63,45,14,48,11,7,17,12,57,35,22,25],"limit":16},
+    {"size":8,"start":29,"end":12,"star":24,"items":[23,15,21,56,5],"walls":[41,4,59,18,34,30,55,10,48,45,17,3],"limit":16},
+    {"size":8,"start":2,"end":1,"star":5,"items":[46,10,17,49,23],"walls":[16,52,42,36,35,57,34,30,12,24,38,3],"limit":16},
+    {"size":8,"start":47,"end":3,"star":12,"items":[42,2,56,23,9],"walls":[43,35,24,26,1,8,41,16,13,20,22,30],"limit":17},
+    {"size":8,"start":62,"end":10,"star":0,"items":[4,39,26,58,19],"walls":[35,12,13,18,60,49,48,42,29,1,30,32],"limit":17},
+    {"size":8,"start":61,"end":58,"star":55,"items":[34,60,30,8,44],"walls":[6,25,17,37,57,31,12,62,49,47,23,24],"limit":17},
+    {"size":8,"start":62,"end":63,"star":45,"items":[50,24,7,26,8],"walls":[28,55,35,58,34,20,46,13,42,17,23,43],"limit":17},
+    {"size":8,"start":21,"end":15,"star":26,"items":[55,0,1,41,23],"walls":[5,57,46,25,61,22,51,2,60,17,63,8],"limit":18},
+    {"size":8,"start":0,"end":5,"star":57,"items":[30,21,27,53,48],"walls":[1,50,15,45,46,16,41,38,55,28,59,18],"limit":18},
+    {"size":8,"start":44,"end":32,"star":57,"items":[40,10,45,3,7],"walls":[19,52,59,29,25,42,24,43,47,60,4,28],"limit":18},
+    {"size":8,"start":60,"end":32,"star":21,"items":[54,56,33,0,50],"walls":[37,40,6,49,28,22,20,47,41,51,48,34],"limit":18},
+    {"size":8,"start":38,"end":56,"star":62,"items":[35,34,57,53,1],"walls":[14,28,2,58,55,61,41,13,20,37,29],"limit":16},
+    {"size":8,"start":47,"end":37,"star":59,"items":[2,34,1,31,43],"walls":[33,20,19,23,9,25,58,14,55,45,17],"limit":17},
+    {"size":8,"start":57,"end":25,"star":45,"items":[53,7,15,26,58],"walls":[1,27,44,23,50,37,17,38,61,40,55],"limit":16},
+    {"size":8,"start":52,"end":23,"star":27,"items":[6,37,14,3,38],"walls":[47,16,5,43,57,49,15,36,30,51,54],"limit":16}
   ];
 
   function traceRoute(index, moves) {
@@ -1604,7 +1701,7 @@ window.GameModules.register("core", (GM) => {
 
   function iceHint(index, moves) {
     const game = getSeasonalBakeryState();
-    if (!game || index > (game.bakery.deliveries || 0) || game.bakery.snowflakes < 10) return null;
+    if (!game || index > (game.bakery.deliveries || 0) || state.hints < 1) return null;
     const queue = [moves];
     const seen = new Set();
     let direct = null;
@@ -1625,7 +1722,7 @@ window.GameModules.register("core", (GM) => {
       for (const dir of 'UDLR') queue.push(path + dir);
     }
     if (direct) {
-      game.bakery.snowflakes -= 10;
+      state.hints--;
       saveGame();
     }
     return direct;
@@ -1639,14 +1736,16 @@ window.GameModules.register("core", (GM) => {
     const count = b.deliveries || 0;
     if (index > count) return null;
     const first = index === count;
-    const bonus = result.star && !(b.medals & (1 << index));
+    const field = index < 30 ? 'medals' : 'extraMedals';
+    const bit = 1 << (index % 30);
+    const bonus = result.star && !(b[field] & bit);
     if (!first && !bonus) return null;
-    if (bonus) b.medals |= 1 << index;
-    const reward = (first ? 40 + index * 10 : 0) + (bonus ? 75 : 0);
-    b.snowflakes += reward;
+    if (bonus) b[field] |= bit;
+    const reward = creditMailMilestones(state, index + 1);
     if (first) {
       b.deliveries = count + 1;
       if (b.deliveries === 12) {
+        state.crystalSince ||= Date.now();
         state.unlockedBranches ||= {};
         state.unlockedBranches[game.event.permanentUnlock.id] = true;
       }
@@ -2099,6 +2198,7 @@ window.GameModules.register("core", (GM) => {
     getSeasonalEventState,
     claimSeasonalEventGoal,
     getSeasonalBakeryState,
+    selectTheme, themes, harvestCrystals, crystalPeriod, addHints, buyHints,
     traceRoute, finishRoute, iceHint, iceRouteCount: iceRoutes.length,
     tickSeasonalBakery,
     setSeasonalDistWeight,

@@ -12,6 +12,11 @@
 //   INIT_DATA_MAX_AGE_SEC - max age of Telegram initData (default 86400)
 
 const PRODUCTS = {
+  moon_20: {
+    title: "20 Moon Crystals",
+    description: "20 permanent Moon Crystals for themes and Ice Mail hints",
+    stars: 25
+  },
   paws_10: {
     title: "10 Golden Paws",
     description: "10 permanent Golden Paws for Royal Fair talents",

@@ -136,8 +136,7 @@ window.GameModules.register("ui", (GM) => {
     if (bs) {
       bs.title = i18n.t("shop_title");
       bs.setAttribute("aria-label", i18n.t("shop_title"));
-      const showShop = (sdk && typeof sdk.isTelegram === "function" && sdk.isTelegram()) || GM.isDebug;
-      bs.classList.toggle("hidden", !showShop);
+      bs.classList.remove("hidden");
     }
   }
 
@@ -177,10 +176,15 @@ window.GameModules.register("ui", (GM) => {
     }
     const sfw = $("hdr-sf-wrap");
     if (sfw) {
-      const bs = typeof core.getSeasonalBakeryState === "function" ? core.getSeasonalBakeryState() : null;
-      if (bs && bs.bakery && (s.activeMapRegion === "winter_yard" || activeModal === "wb")) {
+      core.harvestCrystals();
+      const app = $('app');
+      if (app.dataset.theme !== s.theme) app.dataset.theme = s.theme;
+      const timer = $('moon-timer');
+      if (timer) timer.textContent = fmtTimer((s.crystalSince + core.crystalPeriod - Date.now()) / 1000);
+      if (s.crystals || s.activeMapRegion === 'winter_yard' || s.activeMapRegion === 'winter_greenhouse') {
+        sfw.title = i18n.t('moon');
         sfw.classList.remove("hidden");
-        setCachedText("hdr-sf", String(Math.floor(bs.bakery.snowflakes || 0)));
+        setCachedText("hdr-sf", String(s.crystals));
       } else {
         sfw.classList.add("hidden");
       }
@@ -378,6 +382,7 @@ window.GameModules.register("ui", (GM) => {
             <div style="font-size:12px; margin-top:3px;">${escapeHtml(i18n.t("wg_sub"))}</div>
           </div>
         </div>
+        <p>${escapeHtml(i18n.t("moon_farm"))} <strong id="moon-timer"></strong></p>
         <button type="button" class="btn btn-amber btn-sm" id="wg-back-farm">${escapeHtml(i18n.t("wb_back_farm"))}</button>
       `;
       vp.appendChild(wrap);
@@ -919,14 +924,14 @@ window.GameModules.register("ui", (GM) => {
     if (iceSession?.bakery !== bakery) iceSession = { bakery, index: Math.min(total - 1, bakery.deliveries || 0), moves: '' };
     const session = iceSession;
     const label = key => escapeHtml(i18n.t('ice_' + key));
-    const art = { gift: 'ico_gift.png', star: 'ico_star.png', tree: 'event/pine.svg', cat: 'cat_farmer.png', sled: 'event/sled.png' };
+    const art = { gift: 'ico_gift.png', star: 'ico_star.png', tree: 'event/pine.svg', cat: 'event/holiday-cat.svg', sled: 'event/sled.png' };
     const icon = key => '<img draggable="false" src="assets/' + art[key] + '" alt="' + label(key) + '">';
     const arrows = { L: '←', U: '↑', D: '↓', R: '→' };
     container.className = 'ice-mail';
     container.innerHTML = `<header><strong>${label('title')}</strong><button data-action="levels">${label('levels')}</button></header>
       <div class="ice-stats"></div><div class="ice-grid"></div><div class="ice-result" role="status"></div>
       <div class="ice-controls">${Object.entries(arrows).map(([dir, arrow]) => `<button data-slide="${dir}">${arrow}</button>`).join('')}</div>
-      <div class="ice-tools"><button data-action="undo">${label('undo')}</button><button data-action="retry">${label('retry')}</button><button data-action="hint">${label('hint')} · 10 ❄</button></div>
+      <div class="ice-tools"><button data-action="undo">${label('undo')}</button><button data-action="retry">${label('retry')}</button><button data-action="hint">${label('hint')} · <span data-hints></span></button></div>
       <details><summary>${label('how')}</summary><p>${label('goal')}</p></details>`;
     const grid = container.querySelector('.ice-grid');
     const result = container.querySelector('.ice-result');
@@ -936,11 +941,15 @@ window.GameModules.register("ui", (GM) => {
       const size = route.size || 5;
       const left = route.limit - moves.length;
       const collected = route.items.filter(n => visited.has(n)).length;
-      const earned = bakery.medals & (1 << index);
+      const earned = (index < 30 ? bakery.medals : bakery.extraMedals) & (1 << (index % 30));
       grid.style.setProperty('--size', size);
       grid.innerHTML = Array.from({ length: size * size }, (_, n) => {
         let sprite = '';
-        if (route.walls.includes(n)) sprite = icon('tree');
+        if (route.walls.includes(n)) {
+          const variant = (index + route.walls.indexOf(n)) % 4;
+          art.tree = 'event/pine' + (variant || '') + '.svg';
+          sprite = icon('tree');
+        }
         if (n === route.end) sprite = icon('cat');
         if (!visited.has(n) && route.items.includes(n)) sprite = icon('gift');
         if (!visited.has(n) && n === route.star) sprite = icon('star');
@@ -952,13 +961,14 @@ window.GameModules.register("ui", (GM) => {
         const from = grid.children[previous], to = grid.children[position];
         sled.animate([{transform: `translate(${from.offsetLeft-to.offsetLeft}px,${from.offsetTop-to.offsetTop}px)`}, {transform:'none'}], {duration:230, easing:'ease-out'});
       }
-      container.querySelector('.ice-stats').innerHTML = `<strong>${index+1}/${total}</strong><span>${icon('gift')} ${collected}/${route.items.length}</span><span>${icon('star')} ${star || earned ? '✓' : '+75'}</span><span>${label('moves')} ${left}</span>`;
+      container.querySelector('.ice-stats').innerHTML = `<strong>${index+1}/${total}</strong><span>${icon('gift')} ${collected}/${route.items.length}</span><span>${icon('star')} ${star || earned ? '✓' : '—'}</span><span>${label('moves')} ${left}</span>`;
       container.querySelectorAll('[data-slide]').forEach(btn => btn.disabled = !core.traceRoute(index, moves + btn.dataset.slide));
       container.querySelector('[data-action=undo]').disabled = !moves || delivered;
-      container.querySelector('[data-action=hint]').disabled = delivered || !left || bakery.snowflakes < 10;
+      container.querySelector('[data-action=hint]').disabled = delivered || !left;
+      container.querySelector('[data-hints]').textContent = core.state.hints;
       result.textContent = !left && !delivered ? label('empty') : '';
       if (delivered) {
-        const reward = session.reward ? ' +' + session.reward + ' ❄' : '';
+        const reward = session.reward ? ' +' + session.reward + ' ◆' : '';
         const message = index === 11 ? escapeHtml(i18n.t('region_winter_greenhouse')) : label(index === total - 1 ? 'final' : 'done');
         result.innerHTML = `<strong>${message}${reward}</strong><button data-action="${index < total - 1 ? 'next' : 'levels'}">${label(index < total - 1 ? 'next' : 'levels')}</button>`;
       }
@@ -983,7 +993,7 @@ window.GameModules.register("ui", (GM) => {
     }
     function levels() {
       const count = bakery.deliveries || 0;
-      const buttons = Array.from({length: total}, (_, i) => `<button data-route="${i}" ${i > count ? 'disabled' : ''} class="${i === session.index ? 'current' : ''}">${i+1}${bakery.medals & (1 << i) ? icon('star') : i < count ? ' ✓' : ''}</button>`);
+      const buttons = Array.from({length: total}, (_, i) => `<button data-route="${i}" ${i > count ? 'disabled' : ''} class="${i === session.index ? 'current' : ''}">${i+1}${(i < 30 ? bakery.medals : bakery.extraMedals) & (1 << (i % 30)) ? icon('star') : i < count ? ' ✓' : ''}</button>`);
       openModal(label('levels'), `<div class="ice-picker">${buttons.join('')}</div><p>${label('goal')}</p>`);
       $('modal-body').querySelectorAll('[data-route]').forEach(btn => btn.onclick = () => {
         closeModal();
@@ -1000,7 +1010,12 @@ window.GameModules.register("ui", (GM) => {
         case 'retry': start(session.index); break;
         case 'undo': session.moves = session.moves.slice(0, -1); draw(); break;
         case 'hint': {
+          if (!core.state.hints) {
+            openHintShop(() => { if (container.isConnected) draw(); });
+            return;
+          }
           const hint = core.iceHint(session.index, session.moves);
+          container.querySelector('[data-hints]').textContent = core.state.hints;
           result.textContent = hint ? label('hint') + ' ' + arrows[hint] : label('empty');
           btn.disabled = true;
           updateHeader();
@@ -1359,6 +1374,63 @@ window.GameModules.register("ui", (GM) => {
 
 
 
+  let hintAdPending = false;
+  function openHintShop(redraw) {
+    const s = core.state;
+    openModal(i18n.t('moon_hint'), `<div class="moon-options">
+      <strong>${escapeHtml(i18n.t('moon'))} · ◆ ${s.crystals}</strong>
+      <button class="btn btn-green" id="hint-ad" ${hintAdPending ? 'disabled' : ''}>${escapeHtml(i18n.t(s.noAds ? 'moon_free' : 'moon_video'))}</button>
+      <button class="btn btn-amber" id="hint-buy" ${s.crystals ? '' : 'disabled'}>${escapeHtml(i18n.t('moon_spend'))}</button>
+      <button class="btn" id="hint-store">${escapeHtml(i18n.t('shop_title'))}</button>
+    </div>`, 'hints');
+    const refresh = () => {
+      if (activeModal === 'hints') closeModal();
+      updateHeader();
+      redraw();
+    };
+    $('hint-store').onclick = openShopModal;
+    $('hint-buy').onclick = () => { if (core.buyHints()) refresh(); };
+    const ad = $('hint-ad');
+    ad.onclick = () => {
+      if (hintAdPending) return;
+      hintAdPending = true;
+      ad.disabled = true;
+      let rewarded = false;
+      sdk.showRewarded(() => {
+        if (rewarded) return;
+        rewarded = true;
+        core.addHints();
+        refresh();
+      }, () => {
+        hintAdPending = false;
+        if ($('hint-ad')) $('hint-ad').disabled = false;
+      }, showAdError, 'ice_hints');
+    };
+  }
+
+  function mountThemes() {
+    const s = core.state;
+    const cards = Object.entries(core.themes).map(([id, price]) => {
+      const owned = s.themes.includes(id);
+      const active = s.theme === id;
+      const action = active ? '✓' : owned ? i18n.t('moon_equip') : price + ' ◆';
+      return `<button class="theme-option" data-skin="${id}" ${active || (!owned && s.crystals < price) ? 'disabled' : ''}>
+        <span>${escapeHtml(i18n.t('moon_' + id))}</span><b>${escapeHtml(action)}</b></button>`;
+    });
+    const panel = document.createElement('section');
+    panel.className = 'moon-options';
+    panel.innerHTML = `<strong>${escapeHtml(i18n.t('moon'))} · ◆ ${s.crystals}</strong>
+      <small>${escapeHtml(i18n.t('moon_desc'))}</small>
+      <strong>${escapeHtml(i18n.t('moon_themes'))}</strong>${cards.join('')}`;
+    $('modal-body').prepend(panel);
+    panel.querySelectorAll('[data-skin]').forEach(btn => btn.onclick = () => {
+      if (!core.selectTheme(btn.dataset.skin)) return;
+      updateHeader();
+      panel.remove();
+      mountThemes();
+    });
+  }
+
   async function openShopModal() {
     const s = core.state;
     const isTg = sdk && typeof sdk.isTelegram === "function" && sdk.isTelegram();
@@ -1378,10 +1450,13 @@ window.GameModules.register("ui", (GM) => {
       </div>`).join("");
       const notice = `<div style="font-size:12px; font-weight:800; color:var(--accent-dark); text-align:center; padding:8px; background:#fef3c7; border:2px solid #f59e0b; border-radius:12px; margin-bottom:8px;">★ ${i18n.t("shop_coming_soon")}</div>`;
       openModal(i18n.t("shop_title"), notice + rows, "shop");
+      mountThemes();
       return;
     }
 
     if (!isTg && !GM.isDebug) {
+      openModal(i18n.t("shop_title"), "", "shop");
+      mountThemes();
       return;
     }
 
@@ -1403,6 +1478,7 @@ window.GameModules.register("ui", (GM) => {
     const syncLine = canSync ? `<div id="shop-sync" style="font-size:11px; color:var(--muted); text-align:center; margin-top:6px;">${i18n.t("shop_syncing")}</div>` : "";
 
     openModal(i18n.t("shop_title"), rows + note + syncLine, "shop");
+    mountThemes();
 
     if (canSync) {
       core.syncGrants().then(r => {

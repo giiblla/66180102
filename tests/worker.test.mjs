@@ -66,6 +66,7 @@ test("verifyTelegramInitData accepts valid data and rejects tampering/expiry", a
 
 test("parseInvoicePayload validates server catalogue and user id", () => {
   assert.equal(worker.parseInvoicePayload(JSON.stringify({ productId: "paws_10", userId: 777, nonce: "x" })).product.stars, 15);
+  assert.equal(worker.parseInvoicePayload(JSON.stringify({ productId: "moon_20", userId: 777, nonce: "x" })).product.stars, 25);
   assert.equal(worker.parseInvoicePayload(JSON.stringify({ productId: "constructor", userId: 777 })), null);
   assert.equal(worker.parseInvoicePayload(JSON.stringify({ productId: "__proto__", userId: 777 })), null);
   assert.equal(worker.parseInvoicePayload(JSON.stringify({ productId: "paws_10", userId: "777" })), null);

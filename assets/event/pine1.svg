@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs><linearGradient id="needles" x2=".8" y2="1"><stop stop-color="#80dac5"/><stop offset="1" stop-color="#15566e"/></linearGradient></defs>
+  <rect x="41" y="78" width="18" height="20" rx="5" fill="#9c5e3a"/>
+  <g transform="translate(50 84) scale(1.025 1)">
+    <path fill="url(#needles)" stroke="#183e51" stroke-width="3" d="M0 -39Q5 -26 39 -5Q44 7 19 2Q0 12 -19 2Q-45 8 -39 -5Q-16 -23 0 -39Z"/>
+    <path fill="#f2fdff" d="M0 -37Q15 -20 31 -10Q23 -5 16 -9Q8 -1 -4 -8Q-15 -4 -29 -11Z"/>
+    <circle cx="-17" cy="-4" r="5" fill="#fb5665" stroke="#854433" stroke-width="1.5"/>
+  </g>
+  <g transform="translate(50 68) scale(0.85 1)">
+    <path fill="url(#needles)" stroke="#183e51" stroke-width="3" d="M0 -39Q5 -26 39 -5Q44 7 19 2Q0 12 -19 2Q-45 8 -39 -5Q-16 -23 0 -39Z"/>
+    <path fill="#f2fdff" d="M0 -37Q15 -20 31 -10Q23 -5 16 -9Q8 -1 -4 -8Q-15 -4 -29 -11Z"/>
+    <circle cx="17" cy="-4" r="5" fill="#fb5665" stroke="#854433" stroke-width="1.5"/>
+  </g>
+  <g transform="translate(50 52) scale(0.675 1)">
+    <path fill="url(#needles)" stroke="#183e51" stroke-width="3" d="M0 -39Q5 -26 39 -5Q44 7 19 2Q0 12 -19 2Q-45 8 -39 -5Q-16 -23 0 -39Z"/>
+    <path fill="#f2fdff" d="M0 -37Q15 -20 31 -10Q23 -5 16 -9Q8 -1 -4 -8Q-15 -4 -29 -11Z"/>
+    <circle cx="-17" cy="-4" r="5" fill="#fb5665" stroke="#854433" stroke-width="1.5"/>
+  </g>
+  <g transform="translate(50 36) scale(0.5 1)">
+    <path fill="url(#needles)" stroke="#183e51" stroke-width="3" d="M0 -39Q5 -26 39 -5Q44 7 19 2Q0 12 -19 2Q-45 8 -39 -5Q-16 -23 0 -39Z"/>
+    <path fill="#f2fdff" d="M0 -37Q15 -20 31 -10Q23 -5 16 -9Q8 -1 -4 -8Q-15 -4 -29 -11Z"/>
+    <circle cx="17" cy="-4" r="5" fill="#fb5665" stroke="#854433" stroke-width="1.5"/>
+  </g>
+  <circle cx="50" cy="10" r="8" fill="#ff6d77" stroke="#99334a" stroke-width="2"/>
+</svg>
