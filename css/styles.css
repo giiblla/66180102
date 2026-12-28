@@ -2811,39 +2811,76 @@ body::before {
 .sev-board .sev-bonus { border-color: #dac28f; background: #fff7e6; }
 
 .ice-mail {
-  max-width: 440px;
-  margin: 0 auto 14px;
-  padding: 12px;
-  border-radius: 20px;
-  background: linear-gradient(155deg,#153754,#23616a);
-  color: #fff7da;
-  text-align: center;
+  width: min(100%, 520px);
+  margin: 0 auto;
+  padding: clamp(8px,2vw,16px);
+  border-radius: 22px;
+  background: linear-gradient(170deg,#102a49b8,#153a54e8 65%,#0c2945),url('../assets/newyear_map_bg.jpg') center/cover;
+  color: #fff8df;
+  box-shadow: inset 0 1px 1px #fff8,0 6px 16px #11354b33;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
-.ice-mail p { margin: 6px 0; line-height: 1.4; color: #e4f7ff; }
-.ice-heading, .ice-controls { display: flex; justify-content: space-between; gap: 6px; margin: 6px 0; }
-.ice-grid { display: grid; grid-template-columns: repeat(5,1fr); gap: 3px; max-width: 320px; margin: auto; }
+.ice-mail header,.ice-stats,.ice-controls,.ice-tools,.ice-result {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:5px;
+}
+.ice-mail header strong { font: bold clamp(20px,5vw,29px)/1.1 Georgia,serif; }
+.ice-stats { margin: 6px 0; font-weight:800; }
+.ice-stats span { display:inline-flex; align-items:center; gap:3px; }
+.ice-stats img,.ice-picker img { width:21px; height:21px; object-fit:contain; }
+.ice-grid {
+  display:grid;
+  position:relative;
+  grid-template-columns:repeat(var(--size),minmax(0,1fr));
+  grid-template-rows:repeat(var(--size),minmax(0,1fr));
+  gap:3px;
+  width:min(100%,clamp(238px,45dvh,410px));
+  aspect-ratio:1;
+  margin:auto;
+  padding:5px;
+  border:2px solid #f1fbff;
+  border-radius:17px;
+  background:#6ba5c4;
+  box-shadow:0 4px 0 #447599,0 8px 14px #06244288;
+  touch-action:none;
+  user-select:none;
+}
 .ice-grid span {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  border-radius: 9px;
-  background: linear-gradient(135deg,#edfaff,#9dcbe2);
-  font-size: clamp(20px,6vw,32px);
+  position:relative;
+  display:grid;
+  place-items:center;
+  border-radius:17%;
+  background:linear-gradient(140deg,#f1fcff,#c2e7fb 48%,#acdaf1 49%,#d1ebfa);
+  box-shadow:inset 0 2px 1px white,inset 0 -3px 2px #649bc850;
 }
-.ice-grid img { width: 90%; height: 90%; object-fit: contain; }
-.ice-grid .trail { background: #64bfb9; }
-.ice-grid .cat-stop { background: #ffe4a0; }
-.ice-controls button {
-  flex: 1;
-  min-height: 42px;
-  background: #e2f5fc;
-  border: 0;
-  border-radius: 12px;
-  color: #153754;
-  font-weight: 800;
-  cursor: pointer;
+.ice-grid img { position:absolute; width:94%; height:94%; object-fit:contain; filter:drop-shadow(0 2px 1px #173a5155); pointer-events:none; }
+.ice-grid .trail { background:linear-gradient(140deg,#aff5ed,#72d3d4); }
+.ice-grid .cat-stop { background:radial-gradient(#fffbd2,#ffbc56); }
+.ice-sled { position:absolute; inset:0; display:grid; place-items:center; z-index:2; }
+.cat-stop .ice-sled { inset:36% 0 0 36%; }
+.ice-mail button,.ice-picker button {
+  border:0;
+  border-radius:12px;
+  min-height:40px;
+  padding:5px 8px;
+  color:#143552;
+  background:linear-gradient(#fff,#cce8f6);
+  box-shadow:0 3px #6596b3;
+  font-family:inherit;
+  font-weight:800;
+  cursor:pointer;
 }
-.ice-controls [data-slide] { font-size: 24px; }
-.ice-controls button:disabled { opacity: .4; }
-.ice-controls [data-nav="1"]:enabled { background: #ffda88; }
+.ice-mail button:disabled,.ice-picker button:disabled { opacity:.45; cursor:default; }
+.ice-controls,.ice-tools { margin-top:10px; }
+.ice-controls button { flex:1; font-size:24px; }
+.ice-tools button { flex:auto; font-size:12px; padding-inline:4px; }
+.ice-result:not(:empty) { margin-top:12px; color:#ffdf92; }
+.ice-result button,.ice-picker .current { background:#ffdf98; box-shadow:0 3px #b2793b; }
+.ice-mail details { margin-top:12px; line-height:1.4; color:#ddf6ff; }
+.ice-mail summary { cursor:pointer; }
+.ice-picker { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; }
+.ice-picker button { padding:2px; display:flex; align-items:center; justify-content:center; }
+@media (max-width:360px) { .ice-stats { font-size:11px; } }

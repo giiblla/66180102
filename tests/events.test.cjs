@@ -261,7 +261,7 @@ test("resetEventState resets event progress and optionally winter_greenhouse whi
 test('Ice Mail: normal and star paths, replay safety, unlocks and migration', () => {
   const { core } = loadGame('?event=newyear_2027');
   const game = core.getSeasonalBakeryState();
-  const solutions = [["RL","DRUL"],["UR","RLUR"],["URL","RDRUL"],["LRU","LULUR"],["DRUL","URDLUL"],["DRUD","DRULDR"],["RUDLU","UDRUDLU"],["UDRUL","ULRDRUL"],["ULRDLU","ULDURDLU"],["DLRDUL","DRDRUDLU"],["URULDRU","LDRURLDRU"],["RLDULUD","DLRULDLUD"]];
+  const solutions = [["RL","DRUL"],["UR","RLUR"],["URL","RDRUL"],["LRU","LULUR"],["DRUL","URDLUL"],["DRUD","DRULDR"],["RUDLU","UDRUDLU"],["UDRUL","ULRDRUL"],["ULRDLU","ULDURDLU"],["DLRDUL","DRDRUDLU"],["URULDRU","LDRURLDRU"],["RLDULUD","DLRULDLUD"],["LDURDLR","LDRULURDR"],["URLDRDL","URDULDRDL"],["RLURLDR","RLURDULDR"],["LURDULDR","DULURDULDR"],["DLDULDRU","DLDLRULDRU"],["LURUDRUL","LURURLDRUL"],["UDRURLDLU","ULRDRURLDLU"],["UDLURDRLU","URLDLURDRLU"],["LRDRLDURD","LRDRLDLRURD"],["DRURURLDRD","URDLURURLDRD"],["DURDULDURD","DURDRULURURD"],["ULURDRLDUL","LRULURDRLDUL"],["LULDRDLRULD","DULULDRDLRULD"],["URULDLURDUL","LRDLURULDLURL"],["ULULURLDRUL","ULULURDRLDRUL"],["LDLURDLRULDR","LDLUDLDRURULDR"],["LDRLULDRULUL","LDRLULURDRURDU"],["DRULULDRDLUL","DRULUDRURUDLUL"]];
   assert.equal(core.finishRoute(1, solutions[1][0]), null);
   assert.equal(core.finishRoute(0, 'X'), null);
   assert.equal(core.finishRoute(0, 'RLUDU'), null);
@@ -270,12 +270,13 @@ test('Ice Mail: normal and star paths, replay safety, unlocks and migration', ()
     assert.equal(core.finishRoute(i, detour).reward, 75);
     assert.equal(core.finishRoute(i, detour), null);
     assert.equal(game.bakery.deliveries, i + 1);
+    assert.equal(core.isBranchUnlocked("winter_greenhouse"), i >= 11);
   });
   assert.ok(core.isBranchUnlocked('winter_greenhouse'));
-  assert.ok(game.config.nodes.every(n => game.bakery.nodes[n.id].unlocked));
+  assert.equal(game.bakery.nodes.AC.unlocked, false);
   const restored = core.migrateState(JSON.parse(JSON.stringify(core.state)));
-  assert.equal(restored.eventProgress.newyear_2027.bakery.medals, 4095);
-  assert.equal(restored.eventProgress.newyear_2027.bakery.deliveries, 12);
+  assert.equal(restored.eventProgress.newyear_2027.bakery.medals, 2 ** solutions.length - 1);
+  assert.equal(restored.eventProgress.newyear_2027.bakery.deliveries, solutions.length);
 });
 
 console.log(`\nEvents tests: ${passed} pass, 0 fail`);

@@ -233,11 +233,11 @@ window.GameModules.register("ui", (GM) => {
             yardChip.id = "winter-yard-chip";
             yardChip.type = "button";
             yardChip.className = "status-chip seasonal-event-chip seasonal-event-chip-yard";
-            yardChip.onclick = () => { core.state.activeMapRegion = "winter_yard"; activeTab = "map"; core.saveGame(); renderViewport(); };
+            yardChip.onclick = () => { core.state.activeMapRegion = "winter_yard"; core.saveGame(); switchTab("map"); };
             if (secChip.nextSibling) strip.insertBefore(yardChip, secChip.nextSibling);
             else strip.appendChild(yardChip);
           }
-          const yardLabel = `🧁 ${i18n.t("ev_open_bakery")}`;
+          const yardLabel = `${i18n.t("ev_open_bakery")}`;
           if (headerCache.yardChip !== yardLabel) {
             headerCache.yardChip = yardLabel;
             yardChip.textContent = yardLabel;
@@ -342,7 +342,7 @@ window.GameModules.register("ui", (GM) => {
     rBar.innerHTML = `
       <button class="region-btn ${s.activeMapRegion === "farm" ? "active" : ""}" data-reg="farm">${escapeHtml(i18n.t("region_farm"))}</button>
       <button class="region-btn island ${isIsland ? "active" : ""}" data-reg="island">${escapeHtml(i18n.t("region_island"))}</button>
-      ${hasSeasonalBakery ? `<button class="region-btn ${isWinterYard ? "active" : ""}" data-reg="winter_yard">🎄 ${escapeHtml(i18n.t("region_winter_yard"))}</button>` : ""}
+      ${hasSeasonalBakery ? `<button class="region-btn ${isWinterYard ? "active" : ""}" data-reg="winter_yard">${escapeHtml(i18n.t("region_winter_yard"))}</button>` : ""}
       <button class="region-btn ${isGreenhouse ? "active" : ""}" data-reg="winter_greenhouse">${wgUnlocked ? "🏡" : "🔒"} ${escapeHtml(i18n.t("region_winter_greenhouse"))}</button>
     `;
     rBar.querySelectorAll("button").forEach(b => {
@@ -362,7 +362,7 @@ window.GameModules.register("ui", (GM) => {
     if (isWinterYard) {
       const wrap = document.createElement("div");
       wrap.className = "wb-location-view";
-      renderWinterBakeryInto(wrap, null, false);
+      mountIceMail(wrap);
       vp.appendChild(wrap);
       return;
     }
@@ -912,397 +912,117 @@ window.GameModules.register("ui", (GM) => {
     return obj[lang] || obj.ru || obj.en || obj.tr || "";
   }
 
-  function nodeDisplayName(nDef) {
-    if (!nDef) return "";
-    return locEventField(nDef.title) || nDef.code || "";
-  }
-
-  function nodeImgTag(nDef, cls = "wb-inline-ico") {
-    if (!nDef) return "";
-    if (nDef.image) {
-      return `<img class="${cls}" src="${escapeHtml(nDef.image)}" alt="" />`;
-    }
-    return escapeHtml(nDef.icon || "");
-  }
-
-  function mountIceMail(container, bakery) {
-    const host = container.querySelector('.ice-mail');
+  let iceSession = null;
+  function mountIceMail(container) {
+    const { bakery } = core.getSeasonalBakeryState();
+    const total = core.iceRouteCount;
+    if (iceSession?.bakery !== bakery) iceSession = { bakery, index: Math.min(total - 1, bakery.deliveries || 0), moves: '' };
+    const session = iceSession;
     const label = key => escapeHtml(i18n.t('ice_' + key));
-    let index = Math.min(11, bakery.deliveries || 0);
-    let moves = '';
-    function draw() {
+    const art = { gift: 'ico_gift.png', star: 'ico_star.png', tree: 'event/pine.svg', cat: 'cat_farmer.png', sled: 'event/sled.png' };
+    const icon = key => '<img draggable="false" src="assets/' + art[key] + '" alt="' + label(key) + '">';
+    const arrows = { L: '←', U: '↑', D: '↓', R: '→' };
+    container.className = 'ice-mail';
+    container.innerHTML = `<header><strong>${label('title')}</strong><button data-action="levels">${label('levels')}</button></header>
+      <div class="ice-stats"></div><div class="ice-grid"></div><div class="ice-result" role="status"></div>
+      <div class="ice-controls">${Object.entries(arrows).map(([dir, arrow]) => `<button data-slide="${dir}">${arrow}</button>`).join('')}</div>
+      <div class="ice-tools"><button data-action="undo">${label('undo')}</button><button data-action="retry">${label('retry')}</button><button data-action="hint">${label('hint')} · 10 ❄</button></div>
+      <details><summary>${label('how')}</summary><p>${label('goal')}</p></details>`;
+    const grid = container.querySelector('.ice-grid');
+    const result = container.querySelector('.ice-result');
+    function draw(previous) {
+      const { index, moves } = session;
       const { route, visited, position, delivered, star } = core.traceRoute(index, moves);
-      const prize = delivered && core.finishRoute(index, moves);
-      const count = bakery.deliveries || 0;
-      const medal = bakery.medals & (1 << index);
-      const cells = Array.from({ length: 25 }, (_, n) => {
-        let icon = '';
-        if (route.walls.includes(n)) icon = '🌲';
-        if (n === route.end) icon = '🐱';
-        if (!visited.has(n) && route.items.includes(n)) icon = '🎁';
-        if (!visited.has(n) && n === route.star) icon = '⭐';
-        if (position === n) icon = '<img src="assets/event/sled.png" alt="🛷">';
-        return `<span class="${visited.has(n) ? 'trail' : ''} ${n === route.end ? 'cat-stop' : ''}">${icon}</span>`;
-      });
-      const controls = [...'LUDR'].map((dir, i) =>
-        `<button data-slide="${dir}" ${core.traceRoute(index, moves + dir) ? '' : 'disabled'}>${'←↑↓→'[i]}</button>`).join('');
-      host.innerHTML = `
-        <div class="ice-heading"><strong>${label('title')} · ${index + 1}/12</strong><span>${label('moves')} ${route.limit - moves.length}</span></div>
-        <p>${label('how')}</p>
-        <div class="ice-grid">${cells.join('')}</div>
-        <div class="ice-heading"><span>🎁 ${route.items.filter(n => visited.has(n)).length}/${route.items.length}</span><span>⭐ ${medal || star ? '✓' : '+75 ❄'}</span></div>
-        ${delivered ? `<strong role="status">${label('done')} ${prize ? '+' + prize.reward + ' ❄' : ''} ${prize?.opened ? '🔓 ' + escapeHtml(nodeDisplayName(prize.opened)) : ''} ${index === 11 ? '🏡 ' + escapeHtml(i18n.t('region_winter_greenhouse')) : ''}</strong>` : `<div class="ice-controls">${controls}</div>`}
-        <div class="ice-controls">
-          <button data-nav="-1" ${index ? '' : 'disabled'}>${label('back')}</button>
-          <button data-nav="0">${label('retry')}</button>
-          <button data-nav="1" ${index < count && index < 11 ? '' : 'disabled'}>${label('next')}</button>
-        </div><p>${label('goal')}</p>`;
-      if (prize) {
-        renderWinterBakeryInto(container, null, false);
-        if (count === 12) {
-          const greenhouse = document.querySelector('[data-reg="winter_greenhouse"]');
-          if (greenhouse) greenhouse.textContent = '🏡 ' + i18n.t('region_winter_greenhouse');
-        }
+      const size = route.size || 5;
+      const left = route.limit - moves.length;
+      const collected = route.items.filter(n => visited.has(n)).length;
+      const earned = bakery.medals & (1 << index);
+      grid.style.setProperty('--size', size);
+      grid.innerHTML = Array.from({ length: size * size }, (_, n) => {
+        let sprite = '';
+        if (route.walls.includes(n)) sprite = icon('tree');
+        if (n === route.end) sprite = icon('cat');
+        if (!visited.has(n) && route.items.includes(n)) sprite = icon('gift');
+        if (!visited.has(n) && n === route.star) sprite = icon('star');
+        const sled = position === n ? `<b class="ice-sled">${icon('sled')}</b>` : '';
+        return `<span class="${visited.has(n) ? 'trail' : ''} ${n === route.end ? 'cat-stop' : ''}">${sprite}${sled}</span>`;
+      }).join('');
+      const sled = grid.querySelector('.ice-sled');
+      if (previous != null && sled.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const from = grid.children[previous], to = grid.children[position];
+        sled.animate([{transform: `translate(${from.offsetLeft-to.offsetLeft}px,${from.offsetTop-to.offsetTop}px)`}, {transform:'none'}], {duration:230, easing:'ease-out'});
+      }
+      container.querySelector('.ice-stats').innerHTML = `<strong>${index+1}/${total}</strong><span>${icon('gift')} ${collected}/${route.items.length}</span><span>${icon('star')} ${star || earned ? '✓' : '+75'}</span><span>${label('moves')} ${left}</span>`;
+      container.querySelectorAll('[data-slide]').forEach(btn => btn.disabled = !core.traceRoute(index, moves + btn.dataset.slide));
+      container.querySelector('[data-action=undo]').disabled = !moves || delivered;
+      container.querySelector('[data-action=hint]').disabled = delivered || !left || bakery.snowflakes < 10;
+      result.textContent = !left && !delivered ? label('empty') : '';
+      if (delivered) {
+        const reward = session.reward ? ' +' + session.reward + ' ❄' : '';
+        const message = index === 11 ? escapeHtml(i18n.t('region_winter_greenhouse')) : label(index === total - 1 ? 'final' : 'done');
+        result.innerHTML = `<strong>${message}${reward}</strong><button data-action="${index < total - 1 ? 'next' : 'levels'}">${label(index < total - 1 ? 'next' : 'levels')}</button>`;
       }
     }
-    host.onclick = e => {
+    function slide(dir) {
+      if (!container.isConnected || !$('modal-root').classList.contains('hidden')) return;
+      const next = core.traceRoute(session.index, session.moves + dir);
+      if (!next) return;
+      const previous = core.traceRoute(session.index, session.moves).position;
+      session.moves += dir;
+      if (next.delivered) {
+        session.reward = core.finishRoute(session.index, session.moves)?.reward || 0;
+        updateHeader();
+        if (session.index === 11) renderViewport();
+      }
+      draw(previous);
+    }
+    session.slide = slide;
+    function start(index) {
+      Object.assign(session, { index, moves: '', reward: 0 });
+      draw();
+    }
+    function levels() {
+      const count = bakery.deliveries || 0;
+      const buttons = Array.from({length: total}, (_, i) => `<button data-route="${i}" ${i > count ? 'disabled' : ''} class="${i === session.index ? 'current' : ''}">${i+1}${bakery.medals & (1 << i) ? icon('star') : i < count ? ' ✓' : ''}</button>`);
+      openModal(label('levels'), `<div class="ice-picker">${buttons.join('')}</div><p>${label('goal')}</p>`);
+      $('modal-body').querySelectorAll('[data-route]').forEach(btn => btn.onclick = () => {
+        closeModal();
+        start(Number(btn.dataset.route));
+      });
+    }
+    container.onclick = e => {
       const btn = e.target.closest('button');
       if (!btn || btn.disabled) return;
-      if (btn.dataset.slide) moves += btn.dataset.slide;
-      else {
-        index += Number(btn.dataset.nav);
-        moves = '';
+      if (btn.dataset.slide) return slide(btn.dataset.slide);
+      switch (btn.dataset.action) {
+        case 'levels': levels(); break;
+        case 'next': start(session.index + 1); break;
+        case 'retry': start(session.index); break;
+        case 'undo': session.moves = session.moves.slice(0, -1); draw(); break;
+        case 'hint': {
+          const hint = core.iceHint(session.index, session.moves);
+          result.textContent = hint ? label('hint') + ' ' + arrows[hint] : label('empty');
+          btn.disabled = true;
+          updateHeader();
+          break;
+        }
       }
-      draw();
+    };
+    let pointer;
+    grid.onpointerdown = e => {
+      if (!e.isPrimary) return;
+      grid.setPointerCapture(e.pointerId);
+      pointer = e;
+    };
+    grid.onpointercancel = () => pointer = null;
+    grid.onpointerup = e => {
+      if (!pointer || e.pointerId !== pointer.pointerId) return;
+      const dx = e.clientX - pointer.clientX, dy = e.clientY - pointer.clientY;
+      pointer = null;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 14) return;
+      slide(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'));
     };
     draw();
-  }
-
-  function renderWinterBakeryInto(container, selectedNodeId, showHub) {
-    if (typeof core.getSeasonalBakeryState !== "function") return;
-    const st = core.getSeasonalBakeryState();
-    if (!st || !st.event || !st.config) return;
-    const { event: ev, config: cfg, bakery: b, sharesByRes, flowPerMin, permanentUnlocked } = st;
-    const nodeMap = {};
-    for (const n of cfg.nodes) nodeMap[n.id] = n;
-    const HUB_X = (cfg.hubPos && cfg.hubPos.x) || 180;
-    const HUB_Y = (cfg.hubPos && cfg.hubPos.y) || 262;
-    const SLED_IMG = cfg.sledImage || "assets/event/sled.png";
-    const routes = cfg.hubRoutes || {};
-    const hubTopPct = ((HUB_Y / 440) * 100).toFixed(2);
-
-    function makeSledSvg(pathD, durSec, goingLeft) {
-      const flip = goingLeft ? ' transform="scale(-1,1)"' : "";
-      return `<g class="wb-sled-img"><g${flip}><image href="${escapeHtml(SLED_IMG)}" x="-12" y="-12" width="24" height="24" /></g><animateMotion dur="${durSec}s" repeatCount="indefinite" path="${pathD}" /></g>`;
-    }
-
-    // One-time structural mount: preserves <svg> and <animateMotion> sled nodes across all clicks!
-    if (container.dataset.wbMounted !== ev.id) {
-      container.dataset.wbMounted = ev.id;
-      const routeGroups = [];
-      for (const nDef of cfg.nodes) {
-        if (nDef.floor >= 4) continue;
-        const d = `M ${nDef.x} ${nDef.y} Q ${(nDef.x + HUB_X) / 2} ${(nDef.y + HUB_Y) / 2 + 12} ${HUB_X} ${HUB_Y}`;
-        const dur = nDef.floor === 1 ? "4.2" : (nDef.floor === 2 ? "5.2" : "6.0");
-        routeGroups.push(`<g data-route-key="in:${escapeHtml(nDef.id)}"><path class="wb-path-idle" d="${d}" />${makeSledSvg(d, dur, HUB_X < nDef.x)}</g>`);
-      }
-      for (const [resId, targets] of Object.entries(routes)) {
-        for (const tid of targets) {
-          const tDef = nodeMap[tid];
-          if (!tDef) continue;
-          const d = `M ${HUB_X} ${HUB_Y} Q ${(HUB_X + tDef.x) / 2} ${(HUB_Y + tDef.y) / 2 - 16} ${tDef.x} ${tDef.y}`;
-          routeGroups.push(`<g data-route-key="out:${escapeHtml(resId)}:${escapeHtml(tid)}"><path class="wb-path-idle" d="${d}" />${makeSledSvg(d, "3.6", tDef.x < HUB_X)}</g>`);
-        }
-      }
-      const nodeBtns = cfg.nodes.map(nDef => {
-        const leftPct = ((nDef.x / 360) * 100).toFixed(2);
-        const topPct = ((nDef.y / 440) * 100).toFixed(2);
-        const name = nodeDisplayName(nDef);
-        return `<button type="button" class="wb-node${nDef.isFinale ? " wb-node-finale" : ""}" data-wb-node="${escapeHtml(nDef.id)}" style="left:${leftPct}%; top:${topPct}%;" aria-label="${escapeHtml(name)}">
-          <span class="wb-lock-badge hidden" data-wb-lock="${escapeHtml(nDef.id)}" aria-hidden="true">🔒</span>
-          ${nodeImgTag(nDef, "wb-node-img")}
-          <span class="wb-node-name">${escapeHtml(name)}</span>
-          <span class="wb-node-sub" data-wb-sub="${escapeHtml(nDef.id)}"></span>
-        </button>`;
-      }).join("");
-
-      container.innerHTML = `
-        <header class="wb-cover">
-          <div><h2>${escapeHtml(i18n.t("wb_title"))}</h2><span data-wb-progress></span></div>
-          <img src="assets/event/gingerbread_house.png" alt="" />
-        </header>
-        <div class="wb-toolbar">
-          <span class="wb-sf-pill" data-wb-sf-pill="1">❄️ ${escapeHtml(i18n.t("wb_snowflakes"))}: <span data-wb-sf-val="1">${Math.floor(b.snowflakes)}</span></span>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm" data-wb-open-hub="1">🏛️ ${escapeHtml(i18n.t("wb_hub_btn"))}</button>
-            <button type="button" class="btn btn-sm" data-wb-open-goals="1">🎯 ${escapeHtml(i18n.t("wb_events_tab"))}</button>
-          </div>
-        </div>
-        <section class="ice-mail"></section>
-        <div class="wb-layout">
-          <div class="wb-map-col">
-            <div class="wb-map-wrap">
-              <svg class="wb-svg" viewBox="0 0 360 440" preserveAspectRatio="none" aria-hidden="true">${routeGroups.join("")}</svg>
-              ${nodeBtns}
-              <button type="button" class="wb-hub-node" style="top:${hubTopPct}%;" data-wb-open-hub="1">🏛️ ${escapeHtml(i18n.t("wb_hub_btn"))}</button>
-            </div>
-          </div>
-          <div class="wb-side-col">
-            <div data-wb-lower-panel="1"></div>
-            <div data-wb-branch-slot="1"></div>
-          </div>
-        </div>
-      `;
-
-      if (ev.id === 'newyear_2027') mountIceMail(container, b);
-      // Bind static controls once
-      container.querySelectorAll("[data-wb-open-hub]").forEach(btn => {
-        btn.onclick = () => renderWinterBakeryInto(container, null, true);
-      });
-      container.querySelectorAll("[data-wb-open-goals]").forEach(btn => {
-        btn.onclick = () => openSeasonalEventModal();
-      });
-      container.querySelectorAll("[data-wb-node]").forEach(btn => {
-        btn.onclick = () => renderWinterBakeryInto(container, btn.getAttribute("data-wb-node"), false);
-      });
-    }
-
-    // In-place updates (NEVER recreates <svg> or <animateMotion>!)
-    const sfVal = container.querySelector("[data-wb-sf-val]");
-    const progress = container.querySelector("[data-wb-progress]");
-    const unlocked = cfg.nodes.filter(node => b.nodes[node.id]?.unlocked).length;
-    if (progress) progress.textContent = `${i18n.t("map_open_zones")} ${unlocked}/${cfg.nodes.length}`;
-    if (sfVal) sfVal.textContent = String(Math.floor(b.snowflakes));
-    updateHeader();
-
-    // Update route visibility & classes in place
-    container.querySelectorAll("[data-route-key]").forEach(grp => {
-      const key = grp.getAttribute("data-route-key") || "";
-      const pathEl = grp.querySelector ? grp.querySelector("path") : null;
-      const sledEl = grp.querySelector ? grp.querySelector(".wb-sled-img") : null;
-      let active = false;
-      if (key.startsWith("in:")) {
-        const nid = key.slice(3);
-        active = Boolean(b.nodes[nid] && b.nodes[nid].unlocked);
-        if (pathEl) pathEl.setAttribute("class", active ? "wb-path-base" : "wb-path-idle");
-      } else if (key.startsWith("out:")) {
-        const [, resId, tid] = key.split(":");
-        const pct = (sharesByRes[resId] && sharesByRes[resId].pcts && sharesByRes[resId].pcts[tid]) || 0;
-        active = pct > 0 && Boolean(b.nodes[resId] && b.nodes[resId].unlocked && b.nodes[tid] && b.nodes[tid].unlocked);
-        if (pathEl) pathEl.setAttribute("class", active ? "wb-path-active" : "wb-path-idle");
-      }
-      if (sledEl && sledEl.style) sledEl.style.display = active ? "" : "none";
-    });
-
-    // Update 9 node buttons in place
-    for (const nDef of cfg.nodes) {
-      const ns = b.nodes[nDef.id] || { unlocked: false, level: 0, outBuf: 0 };
-      const btn = container.querySelector ? container.querySelector(`[data-wb-node="${nDef.id}"]`) : null;
-      const subEl = container.querySelector ? container.querySelector(`[data-wb-sub="${nDef.id}"]`) : null;
-      const lockEl = container.querySelector ? container.querySelector(`[data-wb-lock="${nDef.id}"]`) : null;
-      if (btn) {
-        btn.setAttribute("aria-pressed", String(selectedNodeId === nDef.id));
-        const stageCls = !ns.unlocked
-          ? "wb-snowdrift"
-          : (nDef.isFinale && b.completedFinale
-              ? "wb-stage-finale-lit"
-              : (ns.level >= 5 ? "wb-stage-3" : (ns.level >= 2 ? "wb-stage-2" : "wb-stage-1")));
-        btn.className = [
-          "wb-node",
-          nDef.isFinale ? "wb-node-finale" : "",
-          stageCls,
-          selectedNodeId === nDef.id ? "wb-node-selected" : ""
-        ].filter(Boolean).join(" ");
-      }
-      if (subEl) {
-        const stock = nDef.floor < 4 ? Math.floor(b.hub[nDef.id] || 0) : Math.floor(ns.outBuf || 0);
-        subEl.textContent = ns.unlocked
-          ? `${i18n.t("lvl")}${ns.level} · ${stock}`
-          : `❄ ${nDef.unlockCost}`;
-      }
-      if (lockEl && lockEl.classList) {
-        lockEl.classList.toggle("hidden", Boolean(ns.unlocked));
-      }
-    }
-
-    // Update ONLY the side panel (node card or Winter Plaza) and branch banner
-    const lowerHost = container.querySelector ? container.querySelector("[data-wb-lower-panel]") : null;
-    const branchHost = container.querySelector ? container.querySelector("[data-wb-branch-slot]") : null;
-
-    let lowerPanel = "";
-    if (showHub) {
-      const groups = Object.keys(routes).filter(rId => (routes[rId] || []).length > 1 || (b.nodes[rId] && b.nodes[rId].unlocked)).map(rId => {
-        const rDef = nodeMap[rId];
-        const targets = routes[rId] || [];
-        const pcts = (sharesByRes[rId] && sharesByRes[rId].pcts) || {};
-        const flows = flowPerMin[rId] || {};
-        const rows = targets.map(tid => {
-          const tDef = nodeMap[tid];
-          const w = (b.distWeights[rId] && b.distWeights[rId][tid]) || 0;
-          const pct = pcts[tid] || 0;
-          const fl = flows[tid] || 0;
-          return `<div class="wb-dist-row">
-            <span style="display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden;">${nodeImgTag(tDef, "wb-inline-ico")}<strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(nodeDisplayName(tDef))}</strong></span>
-            <div class="wb-dist-controls">
-              <button type="button" class="wb-step-btn" data-wb-step="${escapeHtml(rId)}:${escapeHtml(tid)}:-10" aria-label="-">−</button>
-              <input type="range" min="0" max="100" step="5" value="${w}" data-wb-range="${escapeHtml(rId)}:${escapeHtml(tid)}" aria-label="${escapeHtml(nodeDisplayName(rDef))} → ${escapeHtml(nodeDisplayName(tDef))}" />
-              <button type="button" class="wb-step-btn" data-wb-step="${escapeHtml(rId)}:${escapeHtml(tid)}:10" aria-label="+">+</button>
-            </div>
-            <span style="text-align:right; font-weight:800; white-space:nowrap;">${pct}% · ${fl}</span>
-          </div>`;
-        }).join("");
-        return `<div class="wb-dist-group">
-          <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:900;">
-            <span>${nodeImgTag(rDef, "wb-inline-ico")}${escapeHtml(nodeDisplayName(rDef))}</span>
-            <span>${escapeHtml(i18n.t("wb_stock_hub"))}: ${Math.floor(b.hub[rId] || 0)}</span>
-          </div>
-          ${rows}
-        </div>`;
-      }).join("");
-
-      lowerPanel = `<div class="wb-panel">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-          <strong style="font-size:13px;">🏛️ ${escapeHtml(i18n.t("wb_hub_title"))}</strong>
-          <div style="display:flex; gap:4px;">
-            <button type="button" class="btn btn-sm" data-wb-preset="equal">${escapeHtml(i18n.t("wb_preset_equal"))}</button>
-            <button type="button" class="btn btn-amber btn-sm" data-wb-preset="top">${escapeHtml(i18n.t("wb_preset_top"))}</button>
-          </div>
-        </div>
-        <div class="list-card-sub" style="margin-top:4px;">${escapeHtml(i18n.t("wb_hub_desc"))} (${escapeHtml(i18n.t("wb_per_min"))})</div>
-        ${groups}
-      </div>`;
-    } else if (selectedNodeId && nodeMap[selectedNodeId]) {
-      const nDef = nodeMap[selectedNodeId];
-      const ns = b.nodes[nDef.id] || { unlocked: false, level: 0, outBuf: 0, inputBuf: {} };
-      const upgCost = Math.max(1, Math.round((nDef.upgradeBaseCost || 45) * Math.pow(1.65, Math.max(0, ns.level - 1))));
-      const recipeHtml = Object.entries(nDef.recipe || {}).map(([reqId, qty]) => {
-        const reqDef = nodeMap[reqId];
-        const have = Math.floor((ns.inputBuf && ns.inputBuf[reqId]) || 0);
-        return `<span class="seasonal-reward-pill" style="display:inline-flex;align-items:center;">${nodeImgTag(reqDef, "wb-inline-ico")}${escapeHtml(nodeDisplayName(reqDef))}: ${have}/${qty}</span>`;
-      }).join(" ");
-      const stageLabel = !ns.unlocked
-        ? i18n.t("wb_locked_hint")
-        : (nDef.isFinale && b.completedFinale
-            ? i18n.t("wb_stage_festive")
-            : (ns.level >= 2 ? i18n.t("wb_stage_glow") : i18n.t("wb_stage_open")));
-
-      let collectControl = "";
-      if (ns.unlocked) {
-        if (nDef.floor === 1) {
-          collectControl = `<button type="button" class="btn btn-green btn-sm" data-wb-collect="${escapeHtml(nDef.id)}">${escapeHtml(i18n.t("wb_collect"))}</button>`;
-        } else if (nDef.floor === 4) {
-          const canCollect = (ns.outBuf || 0) >= 1;
-          collectControl = `<button type="button" class="btn btn-green btn-sm" data-wb-collect="${escapeHtml(nDef.id)}" ${canCollect ? "" : "disabled"}>${escapeHtml(i18n.t("wb_collect"))}${canCollect ? ` · ❄${Math.floor(ns.outBuf) * (nDef.snowflakeReward || 1)}` : ""}</button>`;
-        } else {
-          collectControl = `<span class="wb-auto-badge">${escapeHtml(i18n.t("wb_auto_plaza"))}</span>`;
-        }
-      }
-
-      const actionBtn = ns.unlocked
-        ? `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px;">
-            ${collectControl}
-            <button type="button" class="btn btn-amber btn-sm" data-wb-upgrade="${escapeHtml(nDef.id)}" ${b.snowflakes < upgCost ? "disabled" : ""}>${escapeHtml(i18n.t("wb_upgrade"))} · ❄${upgCost}</button>
-          </div>`
-        : `<div style="margin-top:8px;">
-            <button type="button" class="btn btn-green btn-sm" data-wb-unlock="${escapeHtml(nDef.id)}" ${b.snowflakes < nDef.unlockCost ? "disabled" : ""}>❄️ ${escapeHtml(i18n.t("wb_clear_snow"))} · ❄${nDef.unlockCost}</button>
-          </div>`;
-
-      lowerPanel = `<div class="wb-panel">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-          <strong style="font-size:13px; display:flex; align-items:center;">${nodeImgTag(nDef, "wb-inline-ico")}${escapeHtml(nodeDisplayName(nDef))} (${escapeHtml(i18n.t("wb_floor"))} ${nDef.floor})</strong>
-          <button type="button" class="btn btn-sm" data-wb-close-card="1">${escapeHtml(i18n.t("wb_close_card"))}</button>
-        </div>
-        <div class="list-card-sub" style="margin-top:4px;">
-          ${escapeHtml(stageLabel)}${ns.unlocked
-            ? ` · ${escapeHtml(i18n.t("lvl"))} ${ns.level} · ${escapeHtml(i18n.t("wb_out_buf"))}: ${Math.floor(nDef.floor < 4 ? (b.hub[nDef.id] || 0) : (ns.outBuf || 0))}`
-            : ""}
-        </div>
-        ${recipeHtml ? `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;">${recipeHtml}</div>` : ""}
-        ${actionBtn}
-      </div>`;
-    } else {
-      // Friendly default hint on desktop right column
-      lowerPanel = `<div class="wb-panel">
-        <strong style="font-size:13px;">🏛️ ${escapeHtml(i18n.t("wb_hub_title"))}</strong>
-        <div class="list-card-sub" style="margin-top:4px;">${escapeHtml(i18n.t("wb_hub_desc"))}</div>
-        <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-amber btn-sm" data-wb-open-hub-side="1">🏛️ ${escapeHtml(i18n.t("wb_hub_btn"))}</button>
-        </div>
-      </div>`;
-    }
-
-    if (lowerHost) {
-      lowerHost.innerHTML = lowerPanel;
-      const openHubSide = lowerHost.querySelector("[data-wb-open-hub-side]");
-      if (openHubSide) openHubSide.onclick = () => renderWinterBakeryInto(container, null, true);
-      const closeCard = lowerHost.querySelector("[data-wb-close-card]");
-      if (closeCard) closeCard.onclick = () => renderWinterBakeryInto(container, null, false);
-      lowerHost.querySelectorAll("[data-wb-unlock]").forEach(btn => {
-        btn.onclick = () => {
-          const nid = btn.getAttribute("data-wb-unlock");
-          const res = core.unlockSeasonalBakeryNode(ev.id, nid);
-          if (!res.ok && res.reason === "no_snowflakes") {
-            showToast(i18n.t("wb_no_snowflakes"));
-            return;
-          }
-          const nodeBtn = container.querySelector(`[data-wb-node="${nid}"]`);
-          if (nodeBtn) nodeBtn.classList.add("wb-snowdrift-melting");
-          setTimeout(() => renderWinterBakeryInto(container, nid, false), 220);
-        };
-      });
-      lowerHost.querySelectorAll("[data-wb-upgrade]").forEach(btn => {
-        btn.onclick = () => {
-          const nid = btn.getAttribute("data-wb-upgrade");
-          const res = core.upgradeSeasonalBakeryNode(ev.id, nid);
-          if (!res.ok && res.reason === "no_snowflakes") showToast(i18n.t("wb_no_snowflakes"));
-          renderWinterBakeryInto(container, nid, false);
-        };
-      });
-      lowerHost.querySelectorAll("[data-wb-collect]").forEach(btn => {
-        btn.onclick = () => {
-          const nid = btn.getAttribute("data-wb-collect");
-          const res = core.collectSeasonalBakeryNode(ev.id, nid);
-          if (res.ok && res.snowflakes) showToast(`❄️ +${res.snowflakes}`);
-          renderWinterBakeryInto(container, nid, false);
-        };
-      });
-      lowerHost.querySelectorAll("[data-wb-preset]").forEach(btn => {
-        btn.onclick = () => {
-          core.applySeasonalDistPreset(ev.id, btn.getAttribute("data-wb-preset"));
-          renderWinterBakeryInto(container, null, true);
-        };
-      });
-      lowerHost.querySelectorAll("[data-wb-range]").forEach(inp => {
-        inp.onchange = () => {
-          const [rId, tid] = inp.getAttribute("data-wb-range").split(":");
-          core.setSeasonalDistWeight(ev.id, rId, tid, inp.value);
-          renderWinterBakeryInto(container, null, true);
-        };
-      });
-      lowerHost.querySelectorAll("[data-wb-step]").forEach(btn => {
-        btn.onclick = () => {
-          const [rId, tid, deltaStr] = btn.getAttribute("data-wb-step").split(":");
-          const cur = (b.distWeights[rId] && b.distWeights[rId][tid]) || 0;
-          core.setSeasonalDistWeight(ev.id, rId, tid, cur + Number(deltaStr));
-          renderWinterBakeryInto(container, null, true);
-        };
-      });
-    }
-
-    if (branchHost) {
-      const perm = ev.permanentUnlock;
-      branchHost.innerHTML = perm ? `<div class="wb-branch-card${permanentUnlocked ? "" : " wb-branch-card-locked"}">
-        <span style="display:flex;align-items:center;gap:4px;">${perm.image ? `<img class="wb-inline-ico" src="${escapeHtml(perm.image)}" alt="" />` : escapeHtml(perm.icon || "🏡")}${escapeHtml(locEventField(perm.title))}</span>
-        <span>${escapeHtml(permanentUnlocked ? "✓ " + i18n.t("wb_branch_open") : i18n.t("wb_branch_locked"))}</span>
-      </div>` : "";
-    }
-  }
-
-  function openWinterBakeryModal(selectedNodeId, showHub) {
-    openModal(`🧁 ${i18n.t("wb_title")}`, '<div id="wb-modal-host"></div>');
-    activeModal = "wb";
-    const host = $("wb-modal-host");
-    if (host) renderWinterBakeryInto(host, selectedNodeId, showHub);
   }
 
   function openSeasonalEventModal() {
@@ -1385,7 +1105,7 @@ window.GameModules.register("ui", (GM) => {
     const body = $("modal-body");
     if (body) {
       const openBakery = $("sev-open-bakery");
-      if (openBakery) openBakery.onclick = () => openWinterBakeryModal(null, false);
+      if (openBakery) openBakery.onclick = () => { closeModal(); $("winter-yard-chip").click(); };
       body.querySelectorAll("[data-sev-claim]").forEach(btn => {
         btn.onclick = () => {
           const gid = btn.getAttribute("data-sev-claim");
@@ -2116,6 +1836,12 @@ window.GameModules.register("ui", (GM) => {
     });
     document.addEventListener("keydown", (e) => {
       const root = $("modal-root");
+      const direction = { ArrowLeft:'L', ArrowRight:'R', ArrowUp:'U', ArrowDown:'D' }[e.key];
+      if (direction && root.classList.contains('hidden') && document.querySelector('.ice-mail') && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        if (!e.repeat) iceSession?.slide(direction);
+        return;
+      }
       if (e.key === "Tab" && !root.classList.contains("hidden")) {
         const focusable = [...root.querySelectorAll("button, a[href], input, select, textarea, [tabindex]")]
           .filter(el => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length && getComputedStyle(el).visibility === "visible");

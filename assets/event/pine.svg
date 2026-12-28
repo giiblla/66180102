@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 100">
+  <defs>
+    <linearGradient id="pine" x2=".8" y2=".8">
+      <stop stop-color="#92e1b4"/><stop offset=".55" stop-color="#299b80"/><stop offset="1" stop-color="#145467"/>
+    </linearGradient>
+    <linearGradient id="snow" x2=".15" y2="1">
+      <stop stop-color="#fff"/><stop offset=".65" stop-color="#e9faff"/><stop offset="1" stop-color="#98cae4"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="48" cy="90" rx="33" ry="6" fill="#6494af" opacity=".4"/>
+  <rect x="39" y="71" width="19" height="22" rx="6" fill="#af6541" stroke="#643e32" stroke-width="4"/>
+  <g stroke="#174e59" stroke-width="3" stroke-linejoin="round">
+    <path fill="url(#pine)" d="M47 24 8 73Q1 87 28 82Q46 96 68 82Q95 86 87 72Z"/>
+    <path fill="url(#snow)" d="M46 23 10 67Q4 77 25 72Q36 82 48 73Q63 82 72 71Q89 76 85 66Z"/>
+    <path fill="url(#pine)" d="M48 13 16 54Q10 67 34 61Q48 73 62 61Q87 67 79 53Z"/>
+    <path fill="url(#snow)" d="M48 11 18 49Q12 60 33 53Q48 64 62 53Q84 59 77 48Z"/>
+    <path fill="url(#pine)" d="M42 8 25 34Q18 47 39 42Q48 51 58 42Q79 47 71 33L54 8Q48 0 42 8Z"/>
+    <path fill="url(#snow)" d="M42 7 28 28Q24 38 40 33Q50 42 56 33Q71 39 68 28L54 7Q48 0 42 7Z"/>
+  </g>
+  <g fill="#ffcb58" stroke="#b55636" stroke-width="2"><circle cx="35" cy="45" r="4"/><circle cx="61" cy="62" r="4"/><circle cx="29" cy="78" r="4"/></g>
+</svg>

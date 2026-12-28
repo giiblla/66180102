@@ -22,9 +22,9 @@
         tr: "Yılbaşı Şenliği"
       },
       desc: {
-        ru: "Зимняя кондитерская на 16 дней, +25% к доходу, 3 мини-цели за +3 🐾 и постоянная локация «Зимняя теплица»!",
-        en: "16-day Winter Bakery, +25% income bonus, 3 mini-goals for +3 🐾, and the permanent Winter Greenhouse!",
-        tr: "16 günlük Kış Pastanesi, +%25 gelir bonusu, +3 🐾 veren 3 mini hedef ve kalıcı Kış Serası!"
+        ru: "Ледовая почта — 30 рейсов, +25% к доходу, 3 мини-цели за +3 🐾 и постоянная локация «Зимняя теплица»!",
+        en: "Ice Mail — 30 routes, +25% income bonus, 3 mini-goals for +3 🐾, and the permanent Winter Greenhouse!",
+        tr: "Buz Postası — 30 rota, +%25 gelir bonusu, +3 🐾 veren 3 mini hedef ve kalıcı Kış Serası!"
       },
       permanentUnlock: {
         id: "winter_greenhouse",
