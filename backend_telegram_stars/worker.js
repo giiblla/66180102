@@ -1475,6 +1475,9 @@ export default {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(env) });
     }
+    if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
+      return jsonResponse({ ok: true, service: "paws-stars" }, 200, env);
+    }
     if (request.method === "POST" && url.pathname === "/create-invoice") {
       return handleCreateInvoice(request, env);
     }
