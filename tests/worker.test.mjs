@@ -576,3 +576,20 @@ test("/leaderboard/submit returns JSON 503 when PAYMENTS KV put throws", async (
   assert.equal(body.ok, false);
   assert.equal(body.error, "Storage limit exceeded or unavailable");
 });
+
+test('Stars orders count paid receipts even without client analytics', async()=>{
+  const request=new Request('https://worker.test/stats?days=14',{headers:{'X-Stats-Key':'test'}});
+  const bindings={STATS_KEY:'test',ANALYTICS:{async get(){return null;}}};
+  const stats=async()=> (await worker.default.fetch(request,bindings)).json();
+  assert.equal((await stats()).sales,null);
+  const now=new Date().toISOString();
+  bindings.PAYMENTS={
+    async list(){return {list_complete:true,keys:['a','b','old'].map(name=>({name}))};},
+    async get(keys){return new Map(keys.map(k=>[k,{currency:'XTR',totalAmount:15,userId:1,productId:'paws_10',createdAt:k==='old'?'2001-01-01':now}]))}
+  };
+  const result=await stats();
+  assert.equal(result.sales.orders,2);
+  assert.equal(result.sales.byDay[now.slice(0,10)],2);
+  assert.equal(result.sales.stars,30);
+  assert.equal(result.totals.iapGrants,0);
+});

@@ -889,7 +889,7 @@ async function salesStats(kv, since) {
   try {
     const page=await kv.list({prefix:'charge:',limit:1000});
     if (!page.list_complete) return null; // never report a truncated total
-    const sales={stars:0,refunds:0,orders:0,buyers:0,products:{}};
+    const sales={stars:0,refunds:0,orders:0,buyers:0,products:{},byDay:{}};
     const buyers=new Set();
     for(let i=0;i<page.keys.length;i+=100){
       const keys=page.keys.slice(i,i+100).map(k=>k.name);
@@ -898,6 +898,8 @@ async function salesStats(kv, since) {
         const row=records.get(key);
         if(!row || row.currency!=='XTR'||!Number.isFinite(row.totalAmount)) return null;
         if(!(Date.parse(row.createdAt)>=since)) continue;
+        const day=new Date(row.createdAt).toISOString().slice(0,10);
+        sales.byDay[day]=(sales.byDay[day]||0)+1;
         sales.orders++;
         sales.stars+=row.totalAmount;
         if(row.refunded) sales.refunds+=row.totalAmount;
@@ -1180,7 +1182,7 @@ const DASHBOARD_HTML = `<!doctype html>
       ["Медиана", fmtDur(t.medianDurationSec)],
       ["D1 return", t.d1Returns || 0],
       ["Реклама", t.adWatches || 0],
-      ["Покупки", t.iapGrants || 0]
+      ["Покупки", data.sales ? data.sales.orders : "—"]
     ].forEach(function (pair) {
       var c = el("div", "kpi");
       c.appendChild(el("div", "lbl", pair[0]));
@@ -1277,8 +1279,8 @@ const DASHBOARD_HTML = `<!doctype html>
 
     var insights = document.getElementById("insights"); insights.innerHTML = "";
     var safe = function(a,b){ return b ? Math.round((a/b)*100) + "%" : "—"; };
-    [["Активация до первого тапа",safe(fn.first_tap,fn.open)], ["До первого крафта",safe(fn.first_craft,fn.open)], ["До улучшения",safe(fn.upgrade,fn.open)], ["D1 возврат",safe(t.d1Returns,t.uniquePlayers)], ["Реклама на игрока",t.uniquePlayers ? (Number(t.adWatches||0)/t.uniquePlayers).toFixed(2) : "—"], ["Покупки на игрока",t.uniquePlayers ? (Number(t.iapGrants||0)/t.uniquePlayers).toFixed(2) : "—"]].forEach(function(x){var n=el("div","insight");n.appendChild(el("span","lbl",x[0]));n.appendChild(el("b","",String(x[1])));insights.appendChild(n);});
-    var table=document.getElementById("day-table"); table.innerHTML=""; (data.byDay||[]).slice().reverse().forEach(function(d){var tr=document.createElement("tr");[d.date,d.uniquePlayers||0,d.opens||0,fmtDur(d.avgDurationSec),d.adWatches||0,d.iapGrants||0].forEach(function(v){var td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});table.appendChild(tr);});
+    [["Активация до первого тапа",safe(fn.first_tap,fn.open)], ["До первого крафта",safe(fn.first_craft,fn.open)], ["До улучшения",safe(fn.upgrade,fn.open)], ["D1 возврат",safe(t.d1Returns,t.uniquePlayers)], ["Реклама на игрока",t.uniquePlayers ? (Number(t.adWatches||0)/t.uniquePlayers).toFixed(2) : "—"], ["Покупки на игрока",data.sales && t.uniquePlayers ? (Number(data.sales.orders)/t.uniquePlayers).toFixed(2) : "—"]].forEach(function(x){var n=el("div","insight");n.appendChild(el("span","lbl",x[0]));n.appendChild(el("b","",String(x[1])));insights.appendChild(n);});
+    var table=document.getElementById("day-table"); table.innerHTML=""; (data.byDay||[]).slice().reverse().forEach(function(d){var tr=document.createElement("tr");[d.date,d.uniquePlayers||0,d.opens||0,fmtDur(d.avgDurationSec),d.adWatches||0,data.sales ? (data.sales.byDay[d.date]||0) : "—"].forEach(function(v){var td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});table.appendChild(tr);});
     var ret=document.getElementById("chart-returns"); ret.innerHTML=""; (data.returns||[]).forEach(function(r){var row=el("div","hrow");row.appendChild(el("div","", "D"+r.lag));var tr=el("div","track"),fl=el("div","fill g");fl.style.width=(r.base?Math.round(r.back/r.base*100):0)+"%";tr.appendChild(fl);row.appendChild(tr);row.appendChild(el("div","num",r.base?Math.round(r.back/r.base*100)+"%":"—"));ret.appendChild(row);});
     var sales=document.getElementById("sales-panel"), sl=data.sales; sales.innerHTML=""; if(sl){[["Stars",sl.stars||0],["Заказов",sl.orders||0],["Покупателей",sl.buyers||0],["Возвраты",sl.refunds||0]].forEach(function(x){var n=el("div","insight");n.appendChild(el("span","lbl",x[0]));n.appendChild(el("b","",String(x[1])));sales.appendChild(n);});}else sales.appendChild(el("div","ok","Продажи недоступны для текущего периода"));
 
@@ -1538,4 +1540,3 @@ export {
   handleLeaderboard,
   hashClientId
 };
-
