@@ -2078,3 +2078,4 @@ window.GameModules.register("ui", (GM) => {
 
   return { boot, escapeHtml };
 });
+
