@@ -116,7 +116,7 @@ window.GameModules.register("core", (GM) => {
       ownedDecor: {},
       achievementTiers: {},
       lastFreeRecruitDate: "",
-      soundOn: true,
+      soundOn: true, musicOn: true,
       noAds: false,
         popupAdsOff: false,
 
@@ -161,6 +161,7 @@ window.GameModules.register("core", (GM) => {
     if (typeof raw.lastLoginDate === "string") s.lastLoginDate = raw.lastLoginDate;
     if (typeof raw.lastFreeRecruitDate === "string") s.lastFreeRecruitDate = raw.lastFreeRecruitDate;
     if (typeof raw.soundOn === "boolean") s.soundOn = raw.soundOn;
+    s.musicOn = typeof raw.musicOn === "boolean" ? raw.musicOn : s.soundOn;
     if (typeof raw.noAds === "boolean") s.noAds = raw.noAds;
     s.totalGoldenPaws=Math.max(s.totalGoldenPaws,s.goldenPaws);
     if (typeof raw.shopHighlight === "boolean") s.shopHighlight = raw.shopHighlight;
@@ -475,6 +476,7 @@ window.GameModules.register("core", (GM) => {
     const res = parseSaveCode(code);
     if (!res.ok) return res;
     state = res.state;
+    syncMusic();
     ensureOrders();
     saveGame(true);
     notify("rebuild");
@@ -716,6 +718,7 @@ window.GameModules.register("core", (GM) => {
     const prevTs = (state && state.updatedAt) || 0;
     const remoteTs = remote && Number.isFinite(remote.updatedAt) ? remote.updatedAt : 0;
     state = migrateState(remote);
+    syncMusic();
     if (remoteTs > prevTs && !offlineAwarded) {
       applyOfflineEarnings(Date.now());
     }
@@ -723,32 +726,98 @@ window.GameModules.register("core", (GM) => {
     notify("rebuild");
   }
 
-  function playSfx(type) {
-    if (!state || !state.soundOn || pausedReasons.size > 0) return;
-    const now = Date.now();
-    if (now - (lastSoundAt[type] || 0) < 95) return;
-    lastSoundAt[type] = now;
+  // Original 16-bar farm waltz, rendered once into a looping Web Audio buffer.
+  let musicSource, musicBus, musicBuffer;
+  function farmWaltz(ctx) {
+    const rate = 22050, beat = 0.72;
+    const buffer = ctx.createBuffer(1, rate * beat * 48, rate);
+    const samples = buffer.getChannelData(0);
+    function pluck(at, midi, level, decay) {
+      const start = Math.round(at * beat * rate);
+      const omega = 2 * Math.PI * 440 * 2 ** ((midi - 69) / 12);
+      for (let i=0; i<rate*decay*7; i++) {
+        const t=i/rate, phase=t*omega;
+        const env=Math.min(1,t*65)*Math.exp(-t/decay)*level;
+        samples[(start+i)%samples.length] += env*(Math.sin(phase)+0.25*Math.sin(2.003*phase)+0.08*Math.sin(3*phase));
+      }
+    }
+    const bars = [
+      [48,55,64,76,79,74],[47,55,62,71,74],[45,52,60,72,76,79],[41,53,60,81,76],
+      [50,57,65,77,74,72],[43,55,59,71,67,74],[48,55,64,76,72],[43,53,62,69,71],
+      [41,53,60,72,77,81],[40,55,60,79,76],[38,53,57,74,77,72],[43,55,59,71,74,79],
+      [45,52,60,76,72,69],[41,53,60,65,69,72],[43,55,62,74,71],[48,55,64,72]
+    ];
+    bars.forEach(([bass,low,high,...tune],i)=>{
+      const t=i*3;
+      pluck(t,bass,0.12,0.55);
+      pluck(t+1,low,0.06,0.32);
+      pluck(t+2,high,0.05,0.38);
+      tune.forEach((note,j)=>pluck(t+[0,1.5,2][j],note,0.09,0.44));
+    });
+    return buffer;
+  }
+
+  function syncMusic(gesture=false) {
+    if (!state || pausedReasons.size || document.hidden) return;
     try {
+      if (!state.musicOn) {
+        if (musicSource) {
+          musicBus.gain.setTargetAtTime(0,audioCtx.currentTime,0.025);
+          musicSource.stop(audioCtx.currentTime+0.15);
+          musicSource=null;
+        }
+        return;
+      }
+      if (!audioCtx && !gesture) return;
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      const t = audioCtx.currentTime;
-      const freq = type === "tap" ? 520 : type === "buy" ? 660 : type === "milestone" ? 880 : 440;
-      osc.frequency.setValueAtTime(freq, t);
-      osc.frequency.exponentialRampToValueAtTime(freq * 1.25, t + 0.08);
-      gain.gain.setValueAtTime(0.06, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-      osc.start(t);
-      osc.stop(t + 0.13);
+      if (audioCtx.state === 'suspended' && gesture) audioCtx.resume().catch(()=>{});
+      if (musicSource) return;
+      if (!musicBuffer) musicBuffer=farmWaltz(audioCtx);
+      musicBus=audioCtx.createGain();
+      musicBus.gain.value=0;
+      musicBus.gain.setTargetAtTime(0.28,audioCtx.currentTime,0.15);
+      musicBus.connect(audioCtx.destination);
+      musicSource=audioCtx.createBufferSource();
+      musicSource.buffer=musicBuffer;
+      musicSource.loop=true;
+      musicSource.connect(musicBus);
+      musicSource.start();
+    } catch (_) { musicSource=null; }
+  }
+
+  const sounds = {
+    tap:[470], buy:[590,740], milestone:[523,659,784,1047],
+    unlock:[392,523,659,988], upgrade:[440,554,659], sell:[988,1319],
+    nav:[330,494], region:[392,587,784], order:[659,988,1319], error:[330,247]
+  };
+  function playSfx(type) {
+    if (!state || !state.soundOn || pausedReasons.size || document.hidden) return;
+    const now=Date.now();
+    if (now-(lastSoundAt[type] || 0)<95) return;
+    lastSoundAt[type]=now;
+    try {
+      if (!audioCtx) audioCtx=new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state==='suspended') audioCtx.resume().catch(()=>{});
+      (sounds[type] || sounds.tap).forEach((freq,i)=>{
+        const osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
+        const t=audioCtx.currentTime+i*0.075;
+        osc.frequency.value=freq;
+        osc.type=type==='tap'?'triangle':'sine';
+        gain.gain.setValueAtTime(0,t);
+        gain.gain.linearRampToValueAtTime(type==='nav'?0.025:0.065,t+0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001,t+0.26);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t+0.27);
+      });
     } catch (_) {}
   }
 
   function setPaused(val, reason) {
     if (val) pausedReasons.add(reason);
     else pausedReasons.delete(reason);
+    if (!pausedReasons.size) syncMusic();
     if (audioCtx) {
       if (pausedReasons.size > 0) audioCtx.suspend().catch(() => {});
       else audioCtx.resume().catch(() => {});
@@ -1176,7 +1245,7 @@ window.GameModules.register("core", (GM) => {
     zs.level = 1;
     trackEvent("zone_unlock", { zone: zoneId, cost: z.unlockCost });
     triggerShopHighlight("zone", false);
-    playSfx("milestone");
+    playSfx("unlock");
     saveGame();
     notify("rebuild");
     return true;
@@ -1195,7 +1264,7 @@ window.GameModules.register("core", (GM) => {
     if (state.onboardStep === 2) state.onboardStep = 3;
     const newStars = getMilestoneInfo(zs.level).stars;
     if (!silent) {
-      playSfx(newStars > prevStars ? "milestone" : "buy");
+      playSfx(newStars > prevStars ? "milestone" : "upgrade");
       if (newStars > prevStars) notify("toast", `⭐ ${zoneName(z.id)} — ${i18n.t("lvl")} ${zs.level}!`);
       saveGame();
     }
@@ -1209,7 +1278,7 @@ window.GameModules.register("core", (GM) => {
     if (sell <= 0) return;
     state.stock[zoneId] -= sell;
     addCoins(getZoneUnitPrice(z) * sell);
-    playSfx("buy");
+    playSfx("sell");
     saveGame();
   }
 
@@ -1246,7 +1315,7 @@ window.GameModules.register("core", (GM) => {
       state.stats.ordersDone = (state.stats.ordersDone || 0) + 1;
       state.vipOrder = null;
       ensureOrders();
-      playSfx("milestone");
+      playSfx("order");
       saveGame();
       return true;
     }
@@ -1259,7 +1328,7 @@ window.GameModules.register("core", (GM) => {
     state.stats.ordersDone = (state.stats.ordersDone || 0) + 1;
     state.orders.splice(idx, 1);
     ensureOrders();
-    playSfx("buy");
+    playSfx("order");
     saveGame();
     return true;
   }
@@ -2378,7 +2447,7 @@ window.GameModules.register("core", (GM) => {
     maybeSubmitScore,
     getLastScoreSubmitAt: () => lastScoreSubmitAt,
     setPaused,
-    playSfx,
+    playSfx, syncMusic,
     getRotatingEvent,
     getActiveSeasonalEvent,
     getSeasonalEventState,
@@ -2442,4 +2511,3 @@ window.GameModules.register("core", (GM) => {
     }
   };
 });
-

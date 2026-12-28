@@ -495,6 +495,7 @@ window.GameModules.register("ui", (GM) => {
     rBar.querySelectorAll("button").forEach(b => {
       b.onclick = () => {
         const reg = b.dataset.reg;
+        core.playSfx("region");
         if (reg === "winter_greenhouse" && !core.isBranchUnlocked(reg)) {
           showToast(i18n.t("wg_locked_toast"));
           return;
@@ -1232,32 +1233,6 @@ window.GameModules.register("ui", (GM) => {
     }
   }
 
-  function openResetEventModal() {
-    openModal(i18n.t("ev_reset_title"), `
-      <div style="font-size:13px; line-height:1.4; margin-bottom:10px;">${escapeHtml(i18n.t("ev_reset_body"))}</div>
-      <label style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:800; margin-bottom:12px; cursor:pointer;">
-        <input type="checkbox" id="reset-ev-branch" checked />
-        <span>${escapeHtml(i18n.t("ev_reset_branch_chk"))}</span>
-      </label>
-      <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
-        <button class="btn btn-sm" id="reset-ev-cancel" type="button">${escapeHtml(i18n.t("ev_reset_cancel"))}</button>
-        <button class="btn btn-amber btn-sm" id="reset-ev-confirm" type="button">${escapeHtml(i18n.t("ev_reset_confirm"))}</button>
-      </div>
-    `);
-    if ($("reset-ev-cancel")) $("reset-ev-cancel").onclick = () => closeModal();
-    if ($("reset-ev-confirm")) $("reset-ev-confirm").onclick = () => {
-      const chk = $("reset-ev-branch");
-      const resetBranchUnlock = chk ? Boolean(chk.checked) : true;
-      if (typeof core.resetEventState === "function") {
-        core.resetEventState("newyear_2027", { resetBranchUnlock });
-      }
-      closeModal();
-      showToast(i18n.t("ev_reset_done"));
-      updateHeader();
-      renderViewport();
-    };
-  }
-
   function openCalendar() {
     const s = core.state;
     const can = core.canClaimCalendar();
@@ -1859,15 +1834,9 @@ window.GameModules.register("ui", (GM) => {
     openModal(i18n.t("settings_title"), `
       <div class="list-card settings-row"><strong>${i18n.t("lang")}</strong><div class="settings-actions">${["ru","en","tr"].map(l => `<button class="btn btn-sm ${i18n.getLang() === l ? "btn-amber" : ""}" data-set-lang="${l}" type="button" aria-pressed="${i18n.getLang() === l}">${l.toUpperCase()}</button>`).join("")}</div></div>
       <div class="list-card"><strong>${i18n.t("sound")}</strong><button class="btn btn-sm" id="set-snd">${s.soundOn ? i18n.t("on") : i18n.t("off")}</button></div>
+      <div class="list-card"><strong>${i18n.t("music")}</strong><button class="btn btn-sm" id="set-music">${s.musicOn ? i18n.t("on") : i18n.t("off")}</button></div>
       <div class="list-card settings-row"><strong>${escapeHtml(i18n.t("promo_title"))}</strong><div class="settings-actions"><input id="promo-code" class="settings-input" autocomplete="off" placeholder="${escapeHtml(i18n.t("promo_title"))}"><button class="btn btn-amber btn-sm" id="promo-redeem">${escapeHtml(i18n.t("promo_redeem"))}</button></div></div>
       <div class="list-card settings-row"><strong>${i18n.t("save_now")}</strong><div class="settings-actions"><button class="btn btn-green btn-sm" id="set-save" type="button" aria-label="${escapeHtml(i18n.t("save_now"))}">💾</button><button class="btn btn-sm" id="set-export" type="button">${i18n.t("save_export_btn")}</button><button class="btn btn-sm" id="set-import" type="button">${i18n.t("save_import_btn")}</button></div></div>
-      <div class="list-card list-card--stacked">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <strong>🎄 ${escapeHtml(i18n.t("ev_reset_btn"))}</strong>
-          <button class="btn btn-amber btn-sm" id="set-reset-event" type="button">🔄 ${escapeHtml(i18n.t("ev_reset_btn"))}</button>
-        </div>
-        <div style="font-size:11px; color:var(--muted);">${escapeHtml(i18n.t("ev_reset_desc"))}</div>
-      </div>
       <div class="list-card list-card--stacked">
         <strong>${i18n.t("ref_section")} · Telegram ID ${escapeHtml(core.club.uid||"—")}</strong>
         <button class="btn btn-amber btn-sm" id="set-share" type="button">📤 ${i18n.t("share_btn")}</button>
@@ -1887,7 +1856,6 @@ window.GameModules.register("ui", (GM) => {
         <div style="font-size:11px; color:var(--muted);"><button class="btn btn-sm" id="check-sub" ${core.club.rights.includes('channel')?'disabled':''}>${core.club.rights.includes('channel')?'✓':i18n.t('check_sub')} · ${i18n.t('gift_channel')}</button></div>
       </div>` : ""}
       ${GM.isDebug ? `<div class="list-card"><strong>${i18n.t("open_logs")}</strong><button class="btn btn-amber btn-sm" id="set-log">📋</button></div>` : ""}
-      ${GM.isDebug ? `<div class="list-card"><strong>${i18n.t("reset_save")}</strong><button class="btn btn-sm" id="set-wipe">🗑️</button></div>` : ""}
     `);
     $("modal-root").querySelectorAll("[data-set-lang]").forEach(btn => {
       btn.onclick = () => {
@@ -1899,6 +1867,7 @@ window.GameModules.register("ui", (GM) => {
       };
     });
     $("set-snd").onclick = () => { s.soundOn = !s.soundOn; core.saveGame(); openSettings(); };
+    $("set-music").onclick = () => { s.musicOn = !s.musicOn; core.syncMusic(true); core.saveGame(); openSettings(); };
     async function redeem(btn,code){
       btn.disabled=true;
       try {
@@ -1913,7 +1882,6 @@ window.GameModules.register("ui", (GM) => {
     if($('check-sub')) $('check-sub').onclick=e=>redeem(e.currentTarget,'LAPKI5');
     if($('set-channel')) $('set-channel').onclick=()=>sdk.openChannel();
     $('set-save').onclick=()=>{core.saveGame(true);showToast(i18n.t('saved_ok'));};
-    if($('set-reset-event')) $('set-reset-event').onclick=openResetEventModal;
     const expBtn = $("set-export");
     if (expBtn && typeof core.exportSaveCode === "function") {
       expBtn.onclick = async () => {
@@ -1996,28 +1964,16 @@ window.GameModules.register("ui", (GM) => {
     }
     const sl = $("set-log");
     if (sl) sl.onclick = () => { closeModal(); GM.showLogPanel(); };
-    const w = $("set-wipe");
-    if (w) w.onclick = () => { core.wipeSave(); closeModal(); };
   }
 
   function boot() {
-    try {
-      const params = new URLSearchParams(window.location.search || "");
-      if (params.get("reset_event") === "1" && typeof core.resetEventState === "function") {
-        core.resetEventState("newyear_2027", { resetBranchUnlock: true });
-        params.delete("reset_event");
-        const qs = params.toString();
-        const cleanUrl = window.location.pathname + (qs ? "?" + qs : "") + (window.location.hash || "");
-        if (window.history && typeof window.history.replaceState === "function") {
-          window.history.replaceState(null, "", cleanUrl);
-        }
-        showToast(i18n.t("ev_reset_done"));
-      }
-    } catch (_) {}
+    for (const event of ["click", "keydown"]) document.addEventListener(event, e => {
+      if (e.isTrusted && e.target.id !== "set-music") core.syncMusic(true);
+    }, true);
     applyStaticI18n();
 
     document.querySelectorAll(".nav-btn").forEach(b => {
-      b.onclick = () => switchTab(b.dataset.tab);
+      b.onclick = () => { core.playSfx("nav"); switchTab(b.dataset.tab); };
     });
     $("btn-calendar").onclick = openCalendar;
     $("btn-lab").onclick = openLab;
@@ -2118,7 +2074,3 @@ window.GameModules.register("ui", (GM) => {
 
   return { boot, escapeHtml };
 });
-
-
-
-

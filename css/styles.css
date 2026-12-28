@@ -3043,7 +3043,7 @@ body::before {
 #village .sign-product::after{content:"";position:absolute;inset:4px;border:1px solid #fff0c47a;border-radius:50%;pointer-events:none}
 #village .sign-product .product{width:88%;height:88%;filter:sepia(.08) saturate(.92) contrast(.98) brightness(1.02) drop-shadow(0 1px 1px #4b2d1b45);position:relative;z-index:1}
 #village .sign-product .product{mix-blend-mode:normal}
-#village .sign-product::before{content:";position:absolute;inset:2px;border-radius:50%;background:radial-gradient(circle at 30% 22%,#fff8df55,transparent 42%);pointer-events:none;z-index:2}
+#village .sign-product::before{content:"";position:absolute;inset:2px;border-radius:50%;background:radial-gradient(circle at 30% 22%,#fff8df55,transparent 42%);pointer-events:none;z-index:2}
 #village .plot:nth-child(even) .sign-product{background:radial-gradient(circle at 34% 26%,#fff9e8 0 18%,#f0d7b2 58%,#c99668 100%)}
 #village .sign-lock{display:block;font-size:clamp(11px,3cqw,18px);line-height:1;margin:-5% auto 2px}
 #village .plot:nth-child(even) .sign{transform:rotate(.6deg)}
@@ -3068,3 +3068,7 @@ body::before {
 .paw-summary{display:grid;gap:6px;margin-top:12px;padding:12px;background:#fff2cf;color:#593519;border-radius:12px;font-size:13px;line-height:1.35}
 #paw-progress{width:100%;height:10px;accent-color:#478054}
 #paw-boost{width:100%;margin-block:12px;min-height:44px}
+#village .plot.unbuilt .sign{opacity:1;color:#422817;text-shadow:none;background:#fff0d2;border-color:#81502a;width:78%}
+#village .plot.unbuilt .sign b{color:inherit;text-shadow:none}
+#village .plot.unbuilt .sign small{background:#482914;color:#fff4bb;opacity:1;font-size:clamp(11px,3cqw,16px);font-weight:800;line-height:1.25;border-radius:4px;margin-top:2px;font-variant-numeric:tabular-nums;text-shadow:none}
+#village .plot.unbuilt.can-unlock .sign small{background:#205333;color:white}

@@ -635,3 +635,12 @@ test('Paw boost rejects insufficient balance and double spend',()=>{
   assert.equal(core.state.goldenPaws,3);
   assert.equal(core.state.totalGoldenPaws,6);
 });
+
+test('Music respects existing mute and persists independently',()=>{
+  const {core}=createCore({save:{soundOn:false}});
+  assert.equal(core.state.musicOn,false);
+  core.state.musicOn=true;
+  const restored=core.migrateState(JSON.parse(JSON.stringify(core.state)));
+  assert.equal(restored.musicOn,true);
+  assert.equal(restored.soundOn,false);
+});
