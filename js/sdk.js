@@ -628,10 +628,10 @@ window.GameModules.register("sdk", (GM) => {
               // Fulfillment is server-authoritative: fetch grants recorded by the Telegram webhook.
               // A short retry covers the race where openInvoice reports "paid" before the webhook lands.
               let claimed = { ok: false, grants: [] };
-              for (let attempt = 0; attempt < 4; attempt++) {
+              for (let attempt = 0; attempt < 12; attempt++) {
                 claimed = await claimGrants();
                 if (claimed.ok && claimed.grants.length > 0) break;
-                if (attempt < 3) await new Promise(r => setTimeout(r, 1500));
+                if (attempt < 11) await new Promise(r => setTimeout(r, 2500));
               }
               // Single clean polling loop; UI applies returned grants directly without re-polling.
               const hasGrants = claimed.ok && claimed.grants.length > 0;
