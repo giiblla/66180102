@@ -581,3 +581,57 @@ test("maybeSubmitScore updates lastScoreSubmitAt only on success and throttles w
     sdkStub.submitScores = origSubmit;
   }
 });
+
+test('Paw thresholds, preview and reset agree', () => {
+  const {core}=createCore();
+  for(let n=1;n<=100;n++) {
+    core.state.runEarned=75000*n*(n+1)-1;
+    assert.equal(core.pawProgress().remaining,1);
+    assert.equal(core.getPendingPaws(),n-1);
+    core.state.runEarned++;
+    assert.equal(core.pawProgress().fraction,0);
+    assert.equal(core.getPendingPaws(),n);
+  }
+  assert.ok(core.doPrestige());
+  assert.equal(core.state.goldenPaws,100);
+  assert.equal(core.doPrestige(),false);
+});
+
+test('Legacy paw income survives repeated migration and prestige',()=>{
+  const {core}=createCore({save:{totalGoldenPaws:48,goldenPaws:1,talents:{paw_income:10}}});
+  assert.ok(Math.abs(core.getPawMultiplier()-(5+Math.log1p(48)*0.12))<1e-10);
+  const carry=core.state.pawCarry;
+  assert.equal(core.migrateState(core.migrateState(core.state)).pawCarry,carry);
+  core.state.runEarned=150000;
+  assert.ok(core.doPrestige());
+  assert.equal(core.state.pawCarry,carry);
+});
+
+test('Talent prices, cap and lifetime totals',()=>{
+  const {core,data}=createCore();
+  core.addGoldenPaws(1000);
+  assert.equal(core.getPawMultiplier(),1.5);
+  for(const t of data.TALENTS){
+    for(let i=0;i<t.max;i++){
+      const before=core.state.goldenPaws;
+      assert.equal(core.getTalentCost(t.id),t.cost+Math.floor(i/2));
+      assert.ok(core.buyTalent(t.id));
+      assert.equal(core.state.goldenPaws,before-t.cost-Math.floor(i/2));
+    }
+    assert.equal(core.buyTalent(t.id),false);
+  }
+  assert.equal(core.getPawMultiplier(),4);
+  assert.equal(core.state.totalGoldenPaws,1000);
+  assert.equal(core.state.goldenPaws,882);
+});
+
+test('Paw boost rejects insufficient balance and double spend',()=>{
+  const {core}=createCore();
+  assert.equal(core.buyPawBoost(),false);
+  core.addGoldenPaws(6);
+  assert.ok(core.buyPawBoost());
+  assert.equal(core.state.activeBoosts.incomeUntil,1800000900000);
+  assert.equal(core.buyPawBoost(),false);
+  assert.equal(core.state.goldenPaws,3);
+  assert.equal(core.state.totalGoldenPaws,6);
+});

@@ -42,7 +42,7 @@ window.GameModules.register("data", () => {
   ];
 
   const TALENTS = [
-    { id: "paw_income",   nameRu: "Золотая прибыль",   nameEn: "Golden Profit",  nameTr: "Altın Kazanç",     descRu: "+40% доход за ур.",        descEn: "+40% income/lv",      descTr: "+%40 gelir/sv",   cost: 1, max: 10 },
+    { id: "paw_income",   nameRu: "Золотая прибыль",   nameEn: "Golden Profit",  nameTr: "Altın Kazanç",     descRu: "+25% доход за ур.",        descEn: "+25% income/lv",      descTr: "+%25 gelir/sv",   cost: 1, max: 10 },
     { id: "paw_speed",    nameRu: "Шустрые усы",       nameEn: "Swift Whiskers", nameTr: "Çevik Bıyıklar",   descRu: "+12% скорость за ур.",     descEn: "+12% speed/lv",       descTr: "+%12 hız/sv",    cost: 1, max: 8 },
     { id: "paw_start",    nameRu: "Стартовый капитал", nameEn: "Seed Money",     nameTr: "Başlangıç Altını", descRu: "+500 монет после сброса",  descEn: "+500 coins on reset", descTr: "Sıfırlamada +500 altın", cost: 2, max: 5 },
     { id: "paw_offline",  nameRu: "Долгий сон",        nameEn: "Deep Nap",       nameTr: "Derin Uyku",       descRu: "+2ч офлайн, +10% эфф.",   descEn: "+2h off, +10% eff",   descTr: "+2sa çevrimdışı, +%10 verim",cost: 2, max: 6 },

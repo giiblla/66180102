@@ -102,6 +102,7 @@ window.GameModules.register("core", (GM) => {
       craftedCounts: crafted,
       tech: {},
       talents: {},
+      pawCarry: 0,
       orders: [],
       vipOrder: null,
       activeBoosts: { incomeUntil: 0, speedUntil: 0 },
@@ -212,6 +213,10 @@ window.GameModules.register("core", (GM) => {
         if (Number.isFinite(v) && v > 0) s.talents[tDef.id] = Math.min(tDef.max, Math.floor(v));
       }
     }
+    // Keep the difference for pre-rebalance saves, once per save.
+    const carry = Math.min(1.5, Math.log1p(s.totalGoldenPaws) * 0.12) - passivePaws(s.totalGoldenPaws)
+      + (s.talents.paw_income || 0) * 0.15;
+    s.pawCarry = raw.pawCarry === undefined ? carry : Math.max(0, Math.min(carry, Number(raw.pawCarry) || 0));
     if (raw.ownedHelpers && typeof raw.ownedHelpers === "object") {
       const validHelpers = new Set(data.HELPERS.map(h => h.id));
       for (const [id, count] of Object.entries(raw.ownedHelpers)) {
@@ -882,7 +887,7 @@ window.GameModules.register("core", (GM) => {
 
     const techGlobal = 1 + (state.tech.gold || 0) * 0.15;
     const techTier = z.tier <= 3 ? 1 + (state.tech.ovens || 0) * 0.30 : 1;
-    const pawMult = 1 + Math.min(1.5, Math.log1p(Math.max(0, state.totalGoldenPaws || state.goldenPaws || 0)) * 0.12) + (state.talents.paw_income || 0) * 0.40;
+    const pawMult = getPawMultiplier();
     const boostMult = Date.now() < state.activeBoosts.incomeUntil ? 2 : 1;
     const decorMult = 1 + getDecorBonus();
     const labMult = 1 + (state.labIncomeBonus || 0);
@@ -1273,8 +1278,29 @@ window.GameModules.register("core", (GM) => {
     return true;
   }
 
+  function passivePaws(total) {
+    return Math.min(0.5, Math.log1p(total) * 0.08);
+  }
+
+  function getPawMultiplier() {
+    return 1 + passivePaws(state.totalGoldenPaws) + state.pawCarry + (state.talents.paw_income || 0) * 0.25;
+  }
+
+  function getTalentCost(id) {
+    const def = data.TALENTS.find(t => t.id === id);
+    const level = state.talents[id] || 0;
+    return !def || level >= def.max ? Infinity : def.cost + Math.floor(level / 2);
+  }
+
   function getPendingPaws() {
-    return state.runEarned >= 150000 ? Math.floor(Math.sqrt(state.runEarned / 150000)) : 0;
+    return Math.floor(Math.sqrt(state.runEarned / 75000 + 0.25) - 0.5);
+  }
+
+  function pawProgress() {
+    const gain = getPendingPaws();
+    const base = 75000 * gain * (gain + 1);
+    const step = 150000 * (gain + 1);
+    return { gain, remaining: Math.ceil(base + step - state.runEarned), fraction: (state.runEarned - base) / step };
   }
 
   function triggerShopHighlight(reason, force = false) {
@@ -1324,12 +1350,22 @@ window.GameModules.register("core", (GM) => {
     return true;
   }
 
+  function buyPawBoost() {
+    const now = Date.now();
+    if (state.goldenPaws < 3 || state.activeBoosts.incomeUntil > now) return false;
+    state.goldenPaws -= 3;
+    state.activeBoosts.incomeUntil = now + 15 * 60000;
+    saveGame(true);
+    return true;
+  }
+
   function buyTalent(id) {
     const tDef = data.TALENTS.find(x => x.id === id);
     if (!tDef) return false;
     const cur = state.talents[id] || 0;
-    if (cur >= tDef.max || state.goldenPaws < tDef.cost) return false;
-    state.goldenPaws -= tDef.cost;
+    const cost = getTalentCost(id);
+    if (!Number.isFinite(cost) || state.goldenPaws < cost) return false;
+    state.goldenPaws -= cost;
     state.talents[id] = cur + 1;
     playSfx("buy");
     saveGame(true);
@@ -2379,6 +2415,10 @@ window.GameModules.register("core", (GM) => {
     getPendingPaws,
     doPrestige,
     buyTalent,
+    buyPawBoost,
+    getTalentCost,
+    getPawMultiplier,
+    pawProgress,
     claimMapEvent,
     canShowInterstitial,
     getDailyQuests,

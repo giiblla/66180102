@@ -3065,3 +3065,6 @@ body::before {
 
 
 
+.paw-summary{display:grid;gap:6px;margin-top:12px;padding:12px;background:#fff2cf;color:#593519;border-radius:12px;font-size:13px;line-height:1.35}
+#paw-progress{width:100%;height:10px;accent-color:#478054}
+#paw-boost{width:100%;margin-block:12px;min-height:44px}

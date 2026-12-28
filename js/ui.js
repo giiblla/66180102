@@ -221,6 +221,7 @@ window.GameModules.register("ui", (GM) => {
     $("dot-lab").classList.toggle("hidden", !labReady);
     if ($("dot-shop")) $("dot-shop").classList.toggle("hidden", !(s && s.shopHighlight));
     $("nav-fair").classList.toggle("glow", core.getPendingPaws() > 0);
+    if (activeTab === "fair") updateFair();
 
     const ev = core.getRotatingEvent();
     const ec = $("event-chip");
@@ -832,19 +833,42 @@ window.GameModules.register("ui", (GM) => {
     }
   }
 
+  function updateFair() {
+    const reset = $("fair-reset");
+    if (!reset) return;
+    const { gain, remaining, fraction } = core.pawProgress();
+    reset.disabled = gain === 0;
+    $("paw-gain").textContent = '+' + gain;
+    $("paw-balance").textContent = core.state.goldenPaws;
+    $("paw-next").textContent = core.fmt(remaining);
+    $("paw-progress").value = fraction;
+    const boost = $("paw-boost");
+    const left = core.state.activeBoosts.incomeUntil - Date.now();
+    boost.disabled = left > 0 || core.state.goldenPaws < 3;
+    boost.textContent = left > 0 ? '×2 · ' + fmtTimer(Math.ceil(left / 1000)) : i18n.t('fair_boost') + ' · 3 🐾';
+    $("paw-income").textContent = '+' + (100 * (core.getPawMultiplier() - 1)).toFixed(1) + '%';
+    document.querySelectorAll('[data-talent]').forEach(btn => {
+      btn.disabled = core.state.goldenPaws < core.getTalentCost(btn.dataset.talent);
+    });
+  }
+
   function renderFair(vp) {
     const s = core.state;
-    const gain = core.getPendingPaws();
     const box = document.createElement("div");
     box.className = "zone-panel fair-prestige";
     box.innerHTML = `
       <h3>${FAIR_HTML} ${i18n.t("fair_title")}</h3>
       <p class="fair-prestige-desc">${i18n.t("fair_desc")}</p>
       <div class="fair-prestige-reward">
-        <strong class="fair-prestige-balance">${PAW_HTML} ${s.goldenPaws}</strong>
-        <button class="btn btn-amber" id="fair-reset" ${gain > 0 ? "" : "disabled"}>${i18n.t("fair_btn")} +${gain} ${PAW_HTML}</button>
+        <strong class="fair-prestige-balance">${PAW_HTML} <span id="paw-balance"></span></strong>
+        <button class="btn btn-amber" id="fair-reset">${i18n.t("fair_btn")} <span id="paw-gain"></span> ${PAW_HTML}</button>
       </div>
-      ${gain === 0 ? `<p class="fair-prestige-need">${i18n.t("fair_need")} (${core.fmt(s.runEarned)}/150K)</p>` : ""}
+      <div class="paw-summary">
+        <label for="paw-progress">${i18n.t('fair_next')} · <b id="paw-next"></b> ${COIN_HTML}</label>
+        <progress id="paw-progress" max="1"></progress>
+        <div>${i18n.t('fair_income')} <b id="paw-income"></b></div>
+        ${s.pawCarry ? '<small>↳ ' + i18n.t('fair_legacy') + ' +' + (100*s.pawCarry).toFixed(1) + '%</small>' : ''}
+      </div>
       ${s.talents.paw_auto ? `<div class="row-between" style="margin-top:8px;"><span>${i18n.t("auto_mgr")}</span><button class="toggle-btn ${s.autoManagerEnabled ? "on" : ""}" id="fair-auto">${s.autoManagerEnabled ? i18n.t("on") : i18n.t("off")}</button></div>` : ""}
     `;
     vp.appendChild(box);
@@ -920,6 +944,7 @@ window.GameModules.register("ui", (GM) => {
     }
 
     for (const tDef of data.TALENTS) {
+      const cost = core.getTalentCost(tDef.id);
       const cur = s.talents[tDef.id] || 0;
       const maxed = cur >= tDef.max;
       const c = document.createElement("div");
@@ -929,11 +954,17 @@ window.GameModules.register("ui", (GM) => {
           <div class="list-card-title">${escapeHtml(locName(tDef))} (${cur}/${tDef.max})</div>
           <div class="list-card-sub">${escapeHtml(locDesc(tDef))}</div>
         </div>
-        <button class="btn btn-amber btn-sm" ${maxed || s.goldenPaws < tDef.cost ? "disabled" : ""}>${maxed ? "MAX" : tDef.cost + " 🐾"}</button>
+        <button class="btn btn-amber btn-sm" data-talent="${tDef.id}">${maxed ? "MAX" : cost + " 🐾"}</button>
       `;
       c.querySelector("button").onclick = () => { if (core.buyTalent(tDef.id)) renderViewport(); };
       vp.appendChild(c);
     }
+    const boost = document.createElement('button');
+    boost.id = 'paw-boost';
+    boost.className = 'btn btn-amber';
+    boost.onclick = () => { if (core.buyPawBoost()) updateHeader(); };
+    vp.appendChild(boost);
+    updateFair();
   }
 
   let lastFocusedEl = null;
