@@ -392,8 +392,9 @@ window.GameModules.register("ui", (GM) => {
     for (const z of list) {
       const zs = s.zones[z.id];
       const ms = core.getMilestoneInfo(zs.level);
+      const zoneStateClass = zs.unlocked ? (zs.isWorking ? " is-working" : (zs.progress >= 1 ? " is-ready" : " is-idle")) : "";
       const card = document.createElement("div");
-      card.className = "zone-card map-location" + (zs.unlocked ? "" : s.coins >= z.unlockCost ? " locked can-unlock" : " locked");
+      card.className = "zone-card map-location" + zoneStateClass + (zs.unlocked ? "" : s.coins >= z.unlockCost ? " locked can-unlock" : " locked");
       card.dataset.zid = z.id;
       card.id = "map-location-" + z.id;
       card.setAttribute("role", "button");
