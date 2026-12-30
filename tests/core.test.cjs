@@ -654,3 +654,16 @@ test('Plush is promotional only and restored from rights after reload',async()=>
   assert.equal(core.selectCoat('plush'),true);
   assert.equal(core.state.crystals,10);
 });
+test("V9 progression migration preserves legacy progress and sanitizes new fields", () => {
+  const { core } = createCore();
+  const migrated = core.migrateState({ version: 8, coins: 1234, zones: { wheat: { unlocked: true, level: 7, progress: 0.4 } }, reputation: 99, villages: { fishing: { unlocked: true, sourceRegion: "island" } }, restaurants: { roadside: { unlocked: true, contractsDone: 3 } }, city: { unlocked: true, reputation: 12, districts: { market: { unlocked: true, level: 2 } } }, localStores: { fishing: { fish: 4, bad: -1 } }, managers: { fishing: { character: "milo", enabled: true } } });
+  assert.equal(migrated.version, 9);
+  assert.equal(migrated.coins, 1234);
+  assert.equal(migrated.zones.wheat.level, 7);
+  assert.equal(migrated.reputation, 99);
+  assert.equal(migrated.villages.fishing.unlocked, true);
+  assert.equal(migrated.restaurants.roadside.contractsDone, 3);
+  assert.equal(migrated.city.districts.market.level, 2);
+  assert.equal(migrated.localStores.fishing.fish, 4);
+  assert.equal(migrated.managers.fishing.character, "milo");
+});
