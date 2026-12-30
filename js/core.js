@@ -85,7 +85,7 @@ window.GameModules.register("core", (GM) => {
       crafted[z.id] = 0;
     }
     return {
-      version: 8,
+      version: 9,
       updatedAt: Date.now(),
       maxSeenAt: Date.now(),
       coins: 25,
@@ -148,12 +148,26 @@ window.GameModules.register("core", (GM) => {
       onboardStep: 1,
       stats: { taps: 0, totalCrafted: 0, ordersDone: 0 },
       mapEventCooldown: 55
+      ,reputation: 0
+      ,cityReserve: 0
+      ,villages: {
+        valley: { unlocked: true, sourceRegion: "farm" },
+        fishing: { unlocked: false, sourceRegion: "island" },
+        berry: { unlocked: false },
+        gingerbread: { unlocked: false },
+        mountain: { unlocked: false }
+      }
+      ,restaurants: { roadside: { unlocked: false, contractsDone: 0 }, fish: { unlocked: false, contractsDone: 0 }, patisserie: { unlocked: false, contractsDone: 0 } }
+      ,city: { unlocked: false, reputation: 0, districts: { market: { unlocked: false, level: 0 } } }
+      ,managers: {}
+      ,localStores: { valley: {}, fishing: {}, berry: {}, gingerbread: {}, mountain: {} }
     };
   }
 
   function migrateState(raw) {
     const s = defaultState();
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return s;
+    // V9 progression layer is additive. Existing V8 economy remains authoritative.
     const copyNums = ["coins", "totalEarned", "runEarned", "goldenPaws", "totalGoldenPaws", "prestigeCount", "loginStreak", "labIncomeBonus", "labSpeedBonus", "onboardStep", "updatedAt", "maxSeenAt"];
     for (const k of copyNums) {
       if (Number.isFinite(raw[k])) s[k] = Math.max(0, raw[k]);
@@ -178,6 +192,44 @@ window.GameModules.register("core", (GM) => {
       }
     }
     if (typeof raw.autoManagerEnabled === "boolean") s.autoManagerEnabled = raw.autoManagerEnabled;
+    if (Number.isFinite(raw.reputation)) s.reputation = Math.max(0, Math.floor(raw.reputation));
+    if (Number.isFinite(raw.cityReserve)) s.cityReserve = Math.max(0, Math.floor(raw.cityReserve));
+    if (raw.villages && typeof raw.villages === "object" && !Array.isArray(raw.villages)) {
+      for (const id of Object.keys(s.villages)) {
+        const v = raw.villages[id];
+        if (!v || typeof v !== "object") continue;
+        s.villages[id] = { ...s.villages[id], unlocked: Boolean(v.unlocked), sourceRegion: typeof v.sourceRegion === "string" ? v.sourceRegion.slice(0, 32) : s.villages[id].sourceRegion };
+      }
+    }
+    if (raw.restaurants && typeof raw.restaurants === "object" && !Array.isArray(raw.restaurants)) {
+      for (const id of Object.keys(s.restaurants)) {
+        const r = raw.restaurants[id];
+        if (!r || typeof r !== "object") continue;
+        s.restaurants[id] = { ...s.restaurants[id], unlocked: Boolean(r.unlocked), contractsDone: Number.isFinite(r.contractsDone) ? Math.max(0, Math.floor(r.contractsDone)) : 0 };
+      }
+    }
+    if (raw.city && typeof raw.city === "object" && !Array.isArray(raw.city)) {
+      s.city.unlocked = Boolean(raw.city.unlocked);
+      s.city.reputation = Number.isFinite(raw.city.reputation) ? Math.max(0, Math.floor(raw.city.reputation)) : 0;
+      if (raw.city.districts && typeof raw.city.districts === "object") {
+        for (const [id, d] of Object.entries(raw.city.districts).slice(0, 24)) {
+          if (!/^[a-z0-9_-]{1,32}$/i.test(id) || !d || typeof d !== "object") continue;
+          s.city.districts[id] = { unlocked: Boolean(d.unlocked), level: Number.isFinite(d.level) ? Math.max(0, Math.floor(d.level)) : 0 };
+        }
+      }
+    }
+    if (raw.managers && typeof raw.managers === "object" && !Array.isArray(raw.managers)) {
+      for (const [id, manager] of Object.entries(raw.managers).slice(0, 16)) {
+        if (/^[a-z0-9_-]{1,32}$/i.test(id) && manager && typeof manager === "object") s.managers[id] = { character: typeof manager.character === "string" ? manager.character.slice(0, 32) : id, enabled: Boolean(manager.enabled) };
+      }
+    }
+    if (raw.localStores && typeof raw.localStores === "object" && !Array.isArray(raw.localStores)) {
+      for (const id of Object.keys(s.localStores)) {
+        const store = raw.localStores[id];
+        if (!store || typeof store !== "object" || Array.isArray(store)) continue;
+        for (const [item, amount] of Object.entries(store).slice(0, 64)) if (/^[a-z0-9_-]{1,32}$/i.test(item) && Number.isFinite(amount)) s.localStores[id][item] = Math.max(0, Math.floor(amount));
+      }
+    }
     if (["island", "winter_yard", "winter_greenhouse"].includes(raw.activeMapRegion)) s.activeMapRegion = raw.activeMapRegion;
 
     for (const z of data.ZONES) {
@@ -1399,6 +1451,16 @@ window.GameModules.register("core", (GM) => {
   function doPrestige() {
     const gain = getPendingPaws();
     if (gain <= 0) return false;
+    // V9 reputation conversion. Seventy percent becomes permanent city progress,
+    // thirty percent remains as the next-cycle starting reserve.
+    if (Number.isFinite(state.reputation) && state.reputation > 0) {
+      const reputation = Math.floor(state.reputation);
+      const cityPart = Math.floor(reputation * 0.70);
+      const carryPart = reputation - cityPart;
+      state.cityReserve = Math.max(0, Math.floor(state.cityReserve || 0)) + cityPart;
+      state.reputation = carryPart;
+      if (state.city && typeof state.city === "object") state.city.reputation = state.cityReserve;
+    }
     state.goldenPaws += gain;
     state.totalGoldenPaws += gain;
     state.prestigeCount += 1;

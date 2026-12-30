@@ -4,6 +4,7 @@
   const loadOrder = [
     "js/i18n.js",
     "js/data.js",
+    "js/progression-v9-data.js",
     "js/sdk.js",
     "js/svg-assets.js",
     "js/events-config.js",
@@ -97,7 +98,7 @@
       };
       const timer = setTimeout(() => done(false, new Error(`Timeout after ${timeoutMs}ms`)), timeoutMs);
       const s = document.createElement("script");
-      const versioned = /^(blob:|https?:|data:)/.test(src) ? src : src + "?v=8.50";
+      const versioned = /^(blob:|https?:|data:)/.test(src) ? src : src + "?v=9.00";
       s.src = versioned;
       s.async = false;
       s.onload = () => done(true);
@@ -107,7 +108,7 @@
   }
 
   async function initAll() {
-    const order = ["i18n", "data", "sdk", "svg", "core", "analytics", "ui"];
+    const order = ["i18n", "data", "progressionV9Data", "sdk", "svg", "core", "analytics", "ui"];
     let failed = 0;
 
     for (const src of loadOrder) {
