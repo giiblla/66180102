@@ -667,3 +667,15 @@ test("V9 progression migration preserves legacy progress and sanitizes new field
   assert.equal(migrated.localStores.fishing.fish, 4);
   assert.equal(migrated.managers.fishing.character, "milo");
 });
+
+test("V9 prestige converts reputation 70/30", () => {
+  const { core } = createCore();
+  core.state.runEarned = 200000;
+  core.state.reputation = 100;
+  core.state.cityReserve = 5;
+  core.state.city = { unlocked: true, reputation: 5, districts: {} };
+  assert.equal(core.doPrestige(), true);
+  assert.equal(core.state.cityReserve, 75);
+  assert.equal(core.state.reputation, 30);
+  assert.equal(core.state.city.reputation, 75);
+});
