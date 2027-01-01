@@ -6,26 +6,36 @@ window.GameModules.register('routesUI', GM => {
     tr:['Vadi|Koy|Kafe|Meydan','Buğday|Süt|Domates|Un|Hamur|Çörek|Balık|Pirinç|Nori|Suşi|Füme balık|Balık kutusu|Yemek sun|Pazar','Dokun','Gerekli','Al','İtibar','Yedek','Yönetici','Mevsim bonusu','Çift ava kalan','Geliştir','sn','Siparişler','Stok']
   };
   const art=['v9/v9_valley_wheat_shed','v9/v9_valley_dairy','v9/v9_valley_garden','v9/v9_valley_mill','v9/v9_valley_bakery','v9/v9_valley_market','village/classic_fish','village/classic_rice','village/classic_nori','village/classic_sushi','village/classic_ramen','village/classic_bento','village/classic_banquet','v9/v9_valley_market'];
+  art.push(...'cherry_tomato cherry_sugar cherry_milk cherry_cheese cherry_sauce cherry_pie aurora_sugar aurora_flour aurora_herb aurora_dough aurora_bun aurora_cake classic_herb classic_sugar classic_cheese classic_veggie classic_egg classic_cake'.split(' ').map(x=>'village/'+x));
+  const extra={
+    ru:'Сад|Пряники|Горы|Ягоды|Сахар|Молоко|Сливки|Джем|Пирог|Какао|Пряности|Мята|Тесто|Пряник|Подарок|Чай|Мёд|Сыр|Травы|Яйцо|Чайный набор|Добавки к обеду',
+    en:'Garden|Gingerbread|Hills|Berries|Sugar|Milk|Cream|Jam|Pie|Cocoa|Spices|Mint|Dough|Gingerbread|Gift|Tea|Honey|Cheese|Herbs|Egg|Tea set|Lunch extras',
+    tr:'Bahçe|Kurabiye|Dağlar|Meyveler|Şeker|Süt|Krema|Reçel|Turta|Kakao|Baharat|Nane|Hamur|Kurabiye|Hediye|Çay|Bal|Peynir|Otlar|Yumurta|Çay seti|Öğle ekleri'
+  };
   let page=0, timer;
-  const scroll=[0,0,0,0];
+  const scroll=Array(7).fill(0);
   function mount(vp,toast){
     clearInterval(timer);
     const t=strings[GM.get('i18n').getLang()]||strings.en;
     const names=t[1].split('|'), titles=t[0].split('|');
+    const more=(extra[GM.get('i18n').getLang()]||extra.en).split('|');
+    titles.push(...more.slice(0,3));names.push(...more.slice(3,21));
     const s=core.state, valley=s.localStores.valley, cafe=s.restaurants.roadside;
-    const open=()=>[true,s.villages.fishing.unlocked,cafe.unlocked,s.city.unlocked];
+    const open=()=>[true,s.villages.fishing.unlocked,cafe.unlocked,s.city.unlocked,game.level(s)>0||s.villages.berry.unlocked,s.villages.gingerbread.unlocked,s.villages.mountain.unlocked];
     if(!open()[page]) page=0;
     const root=document.createElement('section');
     root.className='v9-village';
     vp.replaceChildren(root);
-    const indexes=page<2?Array.from({length:6},(_,i)=>6*page+i):[10+page];
-    const id=game.maps[page];
+    const region=[0,1,null,null,2,3,4][page];
+    const village=region!==null;
+    const indexes=village?Array.from({length:6},(_,i)=>game.starts[region]+i):[10+page];
+    const id=game.maps[region];
     root.innerHTML='<header class="route-head"><div></div><small></small><button class="route-guide"></button></header><div class="v9-map"></div>';
     const map=root.lastChild, header=root.firstChild, guide=header.lastChild;
-    map.style.aspectRatio='440 / '+[2024,1600,1100,1200][page];
-    map.style.backgroundImage='url(assets/v9/v9_'+['green_valley','fishing_cove','roadside_cafe','city_square'][page]+'_bg.webp)';
+    map.style.aspectRatio='440 / '+[2024,1600,1100,1200,2024,2024,2024][page];
+    map.style.backgroundImage=page>=4?'url(assets/village/'+['cherry','aurora','classic'][page-4]+'_valley.webp)':'url(assets/v9/v9_'+['green_valley','fishing_cove','roadside_cafe','city_square'][page]+'_bg.webp)';
     function go(p){
-      if(!open()[p]) return toast(t[3]+' · '+names[[0,5,11,12][p]]);
+      if(!open()[p]) return toast(t[3]+' · '+names[[0,5,11,12,13,19,25][p]]);
       scroll[page]=vp.scrollTop;
       page=p;
       mount(vp,toast);
@@ -46,11 +56,15 @@ window.GameModules.register('routesUI', GM => {
     function target(){
       if(!open()[1]) return missing(5);
       if(!cafe.unlocked) return missing(11);
+      for(const i of [19,25,31]){
+        const m=game.region(i);
+        if(open()[m+2] && !s.managers[game.maps[m]]?.enabled) return missing(i);
+      }
       if(game.level(s)<10 && s.city.unlocked && s.reputation+s.cityReserve>=game.price(s)) return 13;
       return missing(12);
     }
     function locate(i){
-      const p=i<12?Math.floor(i/6):i-10;
+      const p=i>=14?game.region(i)+2:i<12?Math.floor(i/6):i-10;
       if(p!==page) go(p);
       const el=vp.querySelector('[data-route="'+i+'"]');
       el?.focus({preventScroll:true});
@@ -58,13 +72,13 @@ window.GameModules.register('routesUI', GM => {
     }
     guide.onclick=()=>locate(target());
     const cat=document.createElement('img');
-    cat.className='v9-manager';cat.alt='';cat.style.top=page<2?'13%':'47%';
+    cat.className='v9-manager';cat.alt='';cat.style.top=village?'13%':'47%';
     map.append(cat);
     const buttons=indexes.map((i,k)=>{
       const btn=document.createElement('button');
       btn.className='v9-building';btn.dataset.route=i;
-      btn.style.top=(page<2?6+k*15:19)+'%';
-      btn.style.left=(page===1?29:page===0?(k%2?70:30):50)+'%';
+      btn.style.top=(village?6+k*15:19)+'%';
+      btn.style.left=(page===1?29:village?(k%2?70:30):50)+'%';
       btn.innerHTML='<img alt="" src="assets/'+art[i]+'.webp"><span></span>';
       btn.onclick=()=>{
         refresh();
@@ -73,7 +87,7 @@ window.GameModules.register('routesUI', GM => {
         if(!game.act(s,i,Date.now())) return;
         core.saveGame();
         core.playSfx('region');
-        if(first && (i===5||i===11)) toast(t[7]+' · '+s.managers[id].character+' ✓');
+        if(first && village && k===5) toast(t[7]+' · '+s.managers[id].character+' ✓');
         refresh();
       };
       map.append(btn);
@@ -86,19 +100,21 @@ window.GameModules.register('routesUI', GM => {
       const next=target();
       tabs.forEach((b,i)=>b.textContent=(open()[i]?'':'🔒')+titles[i]);
       const manager=s.managers[id];
-      const info=page===0?t[8]+' · '+names[valley.season||0]:page===1?t[9]+' · '+(4-(s.localStores.fishing.casts||0)%4):t[5]+' '+s.reputation+' · '+t[6]+' '+s.cityReserve+' · '+t[12]+' '+cafe.contractsDone;
+      const bonus=valley.serving?valley.extras||0:[19,25,31].filter(i=>stock(i)).length;
+      const reward=' +'+(3+bonus)+' ★';
+      const info=page>=4?more[21]+' · '+names[indexes[5]]+' +1 ★':page===0?t[8]+' · '+names[valley.season||0]:page===1?t[9]+' · '+(4-(s.localStores.fishing.casts||0)%4):t[5]+' '+s.reputation+' · '+t[6]+' '+s.cityReserve+' · '+t[12]+' '+cafe.contractsDone;
       header.children[1].textContent=info+(manager?.enabled?' · '+manager.character+' '+game.interval(s)/1000+' '+t[11]:'');
       const pose=manager?.enabled || (page===2 && valley.serving)?'work':'idle';
       if(cat.dataset.pose!==pose){cat.src='assets/v9/v9_manager_'+pose+'.webp';cat.dataset.pose=pose;}
       const time=end=>Math.ceil((end-now)/1000)+' '+t[11];
-      guide.textContent=next===12 && valley.serving?(valley.serving>now?'◷ '+time(valley.serving):t[4]+' +3 ★'):'➜ '+t[2]+' · '+names[next];
+      guide.textContent=next===12 && valley.serving?(valley.serving>now?'◷ '+time(valley.serving):t[4]+reward):'➜ '+t[2]+' · '+names[next];
       indexes.forEach((i,k)=>{
         const btn=buttons[k], end=s.localStores[id]?.['next_'+i];
         const ingredients=game.needs[i]?.map(j=>names[j]+' ×1').join(' + ');
         let caption;
         if(i===13) caption=names[i]+' '+game.level(s)+'/10 · '+(game.level(s)>=10?'✓':t[10]+' −'+game.price(s)+' ★ → '+(game.interval(s)/1000-2)+' '+t[11]);
-        else if(i===12 && valley.serving) caption=valley.serving>now?'◷ '+time(valley.serving):t[4]+' +3 ★';
-        else caption=names[i]+(i<12?' · '+stock(i)+'/100':' +3 ★')+'\n'+(end>now?time(end):missing(i)!==i?t[3]+' · '+names[missing(i)]:ingredients||'');
+        else if(i===12 && valley.serving) caption=valley.serving>now?'◷ '+time(valley.serving):t[4]+reward;
+        else caption=names[i]+(village?' · '+stock(i)+'/100':reward)+'\n'+(end>now?time(end):missing(i)!==i?t[3]+' · '+names[missing(i)]:ingredients||'');
         btn.lastChild.textContent=caption;
         btn.classList.toggle('route-next',i===next);
         btn.disabled=i===13?(game.level(s)>=10||s.reputation+s.cityReserve<game.price(s)):i===12?valley.serving>now:end>now||stock(i)>=100;

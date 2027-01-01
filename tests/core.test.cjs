@@ -705,3 +705,24 @@ test('V9 villages, manager catch-up, persistent lunch and market',()=>{
   assert.equal(tick(s,now+86400000),false);
   for(let i=0;i<12;i++) assert.ok(count(s,i)>0 && count(s,i)<=100,'stock '+i);
 });
+
+test('V9 returning market owner unlocks three villages and gets extras once',()=>{
+  const {core}=createCore();
+  const mods={};
+  const api={get:k=>mods[k],register:(k,f)=>mods[k]=f(api)};
+  for(const name of ['progression-v9-data','routes']) vm.runInNewContext(fs.readFileSync(path.join(ROOT,'js',name+'.js'),'utf8'),{window:{GameModules:api}});
+  const {act,count}=mods.routes;
+  let s=core.state, now=1800000000000;
+  assert.equal(act(s,14,now),false);
+  s.city.districts.market.level=1;
+  assert.equal(act(s,20,now),false);
+  for(let i=14;i<32;i++) assert.ok(act(s,i,now),'station '+i);
+  assert.equal(count(s,14),3);
+  for(let i=0;i<12;i++) assert.ok(act(s,i,now));
+  assert.ok(act(s,12,now));
+  s=core.migrateState(JSON.parse(JSON.stringify(s)));
+  assert.ok(act(s,12,now+75000));
+  assert.equal(s.reputation,6);
+  assert.equal(act(s,12,now+75000),false);
+  for(const i of [19,25,31]) assert.equal(count(s,i),0);
+});
