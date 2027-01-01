@@ -413,8 +413,13 @@ test("/leaderboard/submit and /leaderboard store max scores, sanitize nicknames,
   const rawJson = JSON.stringify(d);
   assert.ok(!rawJson.includes("secret_alice"));
   assert.ok(!rawJson.includes("secret_bob"));
-  assert.ok(!rawJson.includes("101"));
-  assert.ok(!rawJson.includes("202"));
+  // Millisecond timestamps may contain the same digits as a user ID.
+  assert.deepEqual(Object.keys(d).sort(), ["entries", "ok"]);
+  for (const entry of d.entries) {
+    assert.deepEqual(Object.keys(entry).sort(), ["isMe", "nickname", "rank", "score", "ts"]);
+    assert.ok(Number.isSafeInteger(entry.ts) && entry.ts > 1e12);
+    assert.doesNotMatch(JSON.stringify({...entry, ts: undefined}), /101|202/);
+  }
 
   // GET /leaderboard also works without initData
   const getReq = new Request("https://example.workers.dev/leaderboard", { method: "GET" });

@@ -426,7 +426,20 @@ window.GameModules.register("ui", (GM) => {
       };
       const worker = plot.querySelector('.artisan');
       if (worker) worker.onclick = () => {
-        if (!core.tapZone(z.id).ok) return showToast(i18n.t('waiting'));
+        const result = core.tapZone(z.id);
+        if (!result.ok) {
+          const missing = Object.entries(core.recipeFor(z) || {})
+            .filter(([id, qty]) => (s.stock[id] || 0) < qty)
+            .map(([id, qty]) => core.zoneName(id) + ' ×' + (qty - (s.stock[id] || 0)));
+          return showToast(missing.length ? i18n.t('cat_short') + ' ' + missing.join(', ') : i18n.t('waiting'));
+        }
+        const tip = worker.querySelector('.tap-tip') || document.createElement('span');
+        tip.className = 'tap-tip';
+        tip.setAttribute('aria-hidden', 'true');
+        tip.textContent = zs.progress === 0 ? '✓' : Math.round(zs.progress * 100) + '%';
+        worker.appendChild(tip);
+        clearTimeout(worker.tipTimeout);
+        worker.tipTimeout = setTimeout(() => tip.remove(), 750);
         if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
           worker.animate?.([{translate:'0 0'},{translate:'0 -14px'},{translate:'0 0'}],320);
       };

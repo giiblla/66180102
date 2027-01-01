@@ -3072,3 +3072,5 @@ body::before {
 #village .plot.unbuilt .sign b{color:inherit;text-shadow:none}
 #village .plot.unbuilt .sign small{background:#482914;color:#fff4bb;opacity:1;font-size:clamp(11px,3cqw,16px);font-weight:800;line-height:1.25;border-radius:4px;margin-top:2px;font-variant-numeric:tabular-nums;text-shadow:none}
 #village .plot.unbuilt.can-unlock .sign small{background:#205333;color:white}
+
+#village .artisan .tap-tip{position:absolute;bottom:90%;left:50%;transform:translateX(-50%);background:#493024;color:#fff4cd;font:700 13px/1.5 system-ui;border-radius:10px;padding:1px 6px;pointer-events:none;white-space:nowrap}
