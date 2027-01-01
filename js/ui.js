@@ -306,7 +306,7 @@ window.GameModules.register("ui", (GM) => {
     }
 
     const ob = $("onboarding-banner");
-    if (!(activeTab === "map" && new URLSearchParams(location.search).get("v9") === "1") && s.onboardStep >= 1 && s.onboardStep <= 3) {
+    if (s.onboardStep >= 1 && s.onboardStep <= 3) {
       ob.classList.remove("hidden");
       const targetKey = `${s.onboardStep}:${i18n.getLang()}`;
       if (ob.dataset.renderedKey !== targetKey) {
@@ -437,7 +437,6 @@ window.GameModules.register("ui", (GM) => {
 
   function renderMap(vp) {
     vp.innerHTML = "";
-    if (new URLSearchParams(location.search).get("v9") === "1") { GM.get("routesUI").mount(vp,showToast); return; }
     const s = core.state;
 
 
