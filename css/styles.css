@@ -613,6 +613,15 @@ html, body {
   transform: translateY(-2px);
   box-shadow: 0 2px 0 var(--border);
 }
+.nav-btn:focus-visible {
+  outline: 3px solid #fffdf2;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #6b3f22;
+}
+.nav-btn.active small { color: #4a260f; }
+.nav-btn.active span {
+  filter: drop-shadow(0 1px 0 #fff8b0);
+}
 .nav-btn.active::after {
   content: "";
   position: absolute;
@@ -628,6 +637,13 @@ html, body {
   transform: translateY(-1px);
   border-color: #b45309;
   background: #fffdf5;
+}
+@media (max-width: 430px) {
+  #bottom-nav { gap: 4px; padding-inline: 5px; }
+  .nav-btn { min-height: 54px; padding: 6px 2px 7px; border-width: 2px; }
+  .nav-btn small { font-size: clamp(9px, 2.8vw, 11px); line-height: 1.05; }
+  .nav-btn.active { transform: translateY(-3px); }
+  .nav-btn.active::after { bottom: -6px; height: 5px; }
 }
 .nav-btn:active { transform: translateY(2px) scale(.97); }
 .nav-btn img { transition: transform .16s ease; }
