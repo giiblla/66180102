@@ -10,7 +10,7 @@
     "js/events-config.js",
     "js/core.js",
     "js/analytics.js",
-    "js/ui.js"
+    "js/routes.js", "js/routes-ui.js", "js/ui.js"
   ];
 
   const isDebug = (() => {
@@ -98,7 +98,7 @@
       };
       const timer = setTimeout(() => done(false, new Error(`Timeout after ${timeoutMs}ms`)), timeoutMs);
       const s = document.createElement("script");
-      const versioned = /^(blob:|https?:|data:)/.test(src) ? src : src + "?v=9.02";
+      const versioned = /^(blob:|https?:|data:)/.test(src) ? src : src + "?v=9.03";
       s.src = versioned;
       s.async = false;
       s.onload = () => done(true);
@@ -108,7 +108,7 @@
   }
 
   async function initAll() {
-    const order = ["i18n", "data", "progressionV9Data", "sdk", "svg", "core", "analytics", "ui"];
+    const order = ["i18n", "data", "progressionV9Data", "sdk", "svg", "core", "analytics", "routes", "routesUI", "ui"];
     let failed = 0;
 
     for (const src of loadOrder) {

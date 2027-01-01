@@ -679,3 +679,29 @@ test("V9 prestige converts reputation 70/30", () => {
   assert.equal(core.state.reputation, 30);
   assert.equal(core.state.city.reputation, 75);
 });
+
+test('V9 villages, manager catch-up, persistent lunch and market',()=>{
+  const {core}=createCore();
+  const mods={};
+  const api={get:k=>mods[k],register:(k,f)=>mods[k]=f(api)};
+  for(const name of ['progression-v9-data','routes']) vm.runInNewContext(fs.readFileSync(path.join(ROOT,'js',name+'.js'),'utf8'),{window:{GameModules:api}});
+  const {act,tick,count}=mods.routes;
+  let s=core.state, now=1800000000000;
+  for(const i of [3,6,12,13]) assert.equal(act(s,i,now),false);
+  for(let i=0;i<12;i++){
+    assert.equal(act(s,i,now),true,'station '+i);
+    assert.equal(act(s,i,now),false);
+  }
+  assert.ok(act(s,12,now));
+  s=core.migrateState(JSON.parse(JSON.stringify(s)));
+  assert.equal(act(s,12,now+74999),false);
+  assert.ok(act(s,12,now+75000));
+  assert.equal(act(s,12,now+75000),false);
+  assert.equal(s.reputation,3);
+  assert.ok(act(s,13,now+75000));
+  assert.equal(s.reputation,0);
+  assert.equal(act(s,13,now+75000),false);
+  assert.ok(tick(s,now+86400000));
+  assert.equal(tick(s,now+86400000),false);
+  for(let i=0;i<12;i++) assert.ok(count(s,i)>0 && count(s,i)<=100,'stock '+i);
+});
