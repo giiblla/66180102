@@ -438,16 +438,22 @@ window.GameModules.register("ui", (GM) => {
   function renderV9Village(vp) {
     const s = core.state;
     const wrap = document.createElement("section");
+    const labels = {
+      ru: ['Зелёная долина','Репутация','Управляющий','Мельница','Пшеничный сарай','Молочный домик','Пекарня','Огород','Лавка','Предпросмотр'],
+      en: ['Green Valley','Reputation','Manager','Mill','Wheat shed','Dairy','Bakery','Garden','Market','Preview'],
+      tr: ['Yeşil Vadi','İtibar','Yönetici','Değirmen','Buğday ambarı','Mandıra','Fırın','Bostan','Dükkân','Ön izleme']
+    };
+    const words = labels[i18n.getLang()] || labels.en;
     wrap.className = "v9-village";
-    wrap.innerHTML = `<div class="v9-topline"><strong>Зелёная долина</strong><span>Репутация ${Number(s.reputation || 0)}</span></div><div class="v9-map" style="background-image:url(assets/v9/v9_green_valley_bg.webp)"></div>`;
+    wrap.innerHTML = `<div class="v9-topline"><strong>${words[0]}</strong><span>${words[1]} ${Number(s.reputation || 0)}</span></div><div class="v9-map" style="background-image:url(assets/v9/v9_green_valley_bg.webp)"></div>`;
     const map = wrap.querySelector(".v9-map");
     ["mill","wheat_shed","dairy","bakery","garden","market"].forEach((id, i) => {
       const card = document.createElement("button");
-      card.className = "v9-building"; card.style.top = (10 + i * 15) + "%"; card.style.left = (i % 2 ? 54 : 18) + "%";
-      card.innerHTML = `<img src="assets/v9/v9_valley_${id}.webp" alt=""><span>${["Мельница","Пшеничный сарай","Молочный домик","Пекарня","Огород","Лавка"][i]}</span>`;
-      card.onclick = () => showToast("Срез V9: точка готовится"); map.appendChild(card);
+      card.className = "v9-building"; card.style.top = (10 + i * 15) + "%"; card.style.left = (i % 2 ? 70 : 30) + "%";
+      card.innerHTML = `<img src="assets/v9/v9_valley_${id}.webp" alt=""><span>${words[i+3]}</span>`;
+      card.onclick = () => showToast(words[9] + " · " + words[i+3]); map.appendChild(card);
     });
-    const manager = document.createElement("img"); manager.className = "v9-manager"; manager.src = "assets/v9/v9_manager_idle.webp"; manager.alt = "Управляющий"; map.appendChild(manager);
+    const manager = document.createElement("img"); manager.className = "v9-manager"; manager.src = "assets/v9/v9_manager_idle.webp"; manager.alt = words[2]; map.appendChild(manager);
     vp.appendChild(wrap);
   }
 

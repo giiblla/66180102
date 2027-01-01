@@ -98,7 +98,7 @@
       };
       const timer = setTimeout(() => done(false, new Error(`Timeout after ${timeoutMs}ms`)), timeoutMs);
       const s = document.createElement("script");
-      const versioned = /^(blob:|https?:|data:)/.test(src) ? src : src + "?v=9.01";
+      const versioned = /^(blob:|https?:|data:)/.test(src) ? src : src + "?v=9.02";
       s.src = versioned;
       s.async = false;
       s.onload = () => done(true);
