@@ -49,6 +49,28 @@ window.GameModules.register('routes', GM => {
     });
     return changed;
   }
+  const fish=GM.get('progressionV9Data').RECIPES.find(r=>r.id==='fish_set');
+  const kitchens=[
+    {id:'fish',gate:'berry',inputs:[6,7,8],seconds:fish.durationSec,stars:fish.reputation},
+    {id:'patisserie',gate:'mountain',inputs:[18,20,27],seconds:120,stars:7}
+  ];
+  const available=(s,k)=>s.restaurants[k.id].unlocked || s.managers[k.gate]?.enabled;
+  function serve(s,k,now){
+    if(!kitchens.includes(k)||!available(s,k)||!Number.isSafeInteger(now)||now<=0) return false;
+    const orders=s.restaurants[k.id], store=s.localStores[k.gate];
+    if(store.orderEnd){
+      if(store.orderEnd>now) return false;
+      store.orderEnd=0;
+      orders.contractsDone++;
+      s.reputation+=k.stars;
+    } else {
+      if(k.inputs.some(i=>!count(s,i))) return false;
+      k.inputs.forEach(i=>bag(s,i)[points[i]]--);
+      store.orderEnd=now+k.seconds*1000;
+    }
+    orders.unlocked=true;
+    return true;
+  }
   function act(s,i,now){
     if(!Number.isInteger(i)||i<0||i>31) return false;
     const cafe=s.restaurants.roadside, b=s.localStores.valley;
@@ -98,5 +120,5 @@ window.GameModules.register('routes', GM => {
     }
     return true;
   }
-  return {starts,region,act,tick,count,needs,price,level,maps,interval};
+  return {kitchens,available,serve,starts,region,act,tick,count,needs,price,level,maps,interval};
 });

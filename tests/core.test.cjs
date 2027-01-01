@@ -726,3 +726,25 @@ test('V9 returning market owner unlocks three villages and gets extras once',()=
   assert.equal(act(s,12,now+75000),false);
   for(const i of [19,25,31]) assert.equal(count(s,i),0);
 });
+
+test('V9 parallel orders survive reload and only spend complete recipes',()=>{
+  const {core}=createCore(),mods={};
+  const api={get:k=>mods[k],register:(k,f)=>mods[k]=f(api)};
+  for(const name of ['progression-v9-data','routes']) vm.runInNewContext(fs.readFileSync(path.join(ROOT,'js',name+'.js'),'utf8'),{window:{GameModules:api}});
+  const {serve,kitchens:[fish,cake]}=mods.routes;
+  let s=core.state, now=1800000000000;
+  Object.assign(s.localStores.fishing,{fish:1,rice:1});
+  assert.equal(serve(s,fish,now),false);
+  s.managers.berry={enabled:true};s.managers.mountain={enabled:true};
+  assert.equal(serve(s,fish,now),false);
+  assert.equal(s.localStores.fishing.fish,1);
+  s.localStores.fishing.nori=1;
+  s.localStores.berry.jam=s.localStores.gingerbread.cocoa=s.localStores.mountain.honey=1;
+  assert.ok(serve(s,fish,now));assert.ok(serve(s,cake,now));
+  s=core.migrateState(JSON.parse(JSON.stringify(s)));
+  assert.ok(serve(s,fish,now+90000));
+  assert.equal(serve(s,cake,now+90000),false);
+  assert.ok(serve(s,cake,now+120000));
+  assert.equal(serve(s,cake,now+120000),false);
+  assert.equal(s.reputation,12);
+});

@@ -70,10 +70,52 @@ window.GameModules.register('routesUI', GM => {
       el?.focus({preventScroll:true});
       el?.scrollIntoView({block:'center'});
     }
-    guide.onclick=()=>locate(target());
+    const readyKitchen=now=>game.kitchens.findIndex(k=>{
+      const end=s.localStores[k.gate].orderEnd;
+      return end && end<=now;
+    });
+    guide.onclick=()=>{
+      const n=readyKitchen(Date.now());
+      if(n<0) return locate(target());
+      if(page!==2) go(2);
+      const el=vp.querySelector('[data-kitchen="'+game.kitchens[n].id+'"]');
+      el.focus({preventScroll:true});
+      el.scrollIntoView({block:'center'});
+    };
     const cat=document.createElement('img');
     cat.className='v9-manager';cat.alt='';cat.style.top=village?'13%':'47%';
     map.append(cat);
+    const venues=({ru:['Рыбная лавка','Кондитерская'],en:['Fish market','Patisserie'],tr:['Balık pazarı','Pastane']})[GM.get('i18n').getLang()] || ['Fish market','Patisserie'];
+    const kitchens=page===2?game.kitchens.map((k,n)=>{
+      const button=document.createElement('button');
+      button.className='route-kitchen';
+      button.dataset.kitchen=k.id;
+      button.style.top=(49+n*24)+'%';
+      button.innerHTML='<img alt="" src="assets/village/classic_'+(n?'cake':'sushi')+'.webp"><strong></strong><span></span>';
+      button.querySelector('strong').textContent=venues[n]+' · +'+k.stars+' ★';
+      const store=s.localStores[k.gate];
+      button.onclick=()=>{
+        refresh();
+        if(!game.available(s,k)) return locate(target());
+        const need=k.inputs.find(i=>!stock(i));
+        if(!store.orderEnd && need!==undefined) return locate(missing(need));
+        const collecting=!!store.orderEnd;
+        if(game.serve(s,k,Date.now())){
+          core.saveGame();
+          core.playSfx('region');
+          if(collecting) toast(venues[n]+' +'+k.stars+' ★');
+          refresh();
+        }
+      };
+      map.append(button);
+      return now=>{
+        const left=Math.ceil((store.orderEnd-now)/1000);
+        button.disabled=left>0;
+        button.lastChild.textContent=!game.available(s,k)?'🔒 '+t[3]+' · '+names[n?31:19]:
+          store.orderEnd?(left>0?'◷ '+left+' '+t[11]:t[4]):
+          k.inputs.map(i=>names[i]+(stock(i)?' ✓':' ×1')).join(' · ')+' · '+k.seconds+' '+t[11];
+      };
+    }):[];
     const buttons=indexes.map((i,k)=>{
       const btn=document.createElement('button');
       btn.className='v9-building';btn.dataset.route=i;
@@ -97,17 +139,19 @@ window.GameModules.register('routesUI', GM => {
       if(!root.isConnected || s!==core.state){clearInterval(timer);return;}
       const now=Date.now();
       if(game.tick(s,now)) core.saveGame();
+      kitchens.forEach(update=>update(now));
       const next=target();
-      tabs.forEach((b,i)=>b.textContent=(open()[i]?'':'🔒')+titles[i]);
+      tabs.forEach((b,i)=>b.textContent=(i===2 && readyKitchen(now)>=0?'✓ ':'')+(open()[i]?'':'🔒')+titles[i]);
       const manager=s.managers[id];
       const bonus=valley.serving?valley.extras||0:[19,25,31].filter(i=>stock(i)).length;
       const reward=' +'+(3+bonus)+' ★';
-      const info=page>=4?more[21]+' · '+names[indexes[5]]+' +1 ★':page===0?t[8]+' · '+names[valley.season||0]:page===1?t[9]+' · '+(4-(s.localStores.fishing.casts||0)%4):t[5]+' '+s.reputation+' · '+t[6]+' '+s.cityReserve+' · '+t[12]+' '+cafe.contractsDone;
+      const info=page>=4?more[21]+' · '+names[indexes[5]]+' +1 ★':page===0?t[8]+' · '+names[valley.season||0]:page===1?t[9]+' · '+(4-(s.localStores.fishing.casts||0)%4):t[5]+' '+s.reputation+' · '+t[6]+' '+s.cityReserve+' · '+t[12]+' '+Object.values(s.restaurants).reduce((sum,r)=>sum+r.contractsDone,0);
       header.children[1].textContent=info+(manager?.enabled?' · '+manager.character+' '+game.interval(s)/1000+' '+t[11]:'');
       const pose=manager?.enabled || (page===2 && valley.serving)?'work':'idle';
       if(cat.dataset.pose!==pose){cat.src='assets/v9/v9_manager_'+pose+'.webp';cat.dataset.pose=pose;}
       const time=end=>Math.ceil((end-now)/1000)+' '+t[11];
-      guide.textContent=next===12 && valley.serving?(valley.serving>now?'◷ '+time(valley.serving):t[4]+reward):'➜ '+t[2]+' · '+names[next];
+      const ready=readyKitchen(now);
+      guide.textContent=ready>=0?t[4]+' · '+venues[ready]+' +'+game.kitchens[ready].stars+' ★':next===12 && valley.serving?(valley.serving>now?'◷ '+time(valley.serving):t[4]+reward):'➜ '+t[2]+' · '+names[next];
       indexes.forEach((i,k)=>{
         const btn=buttons[k], end=s.localStores[id]?.['next_'+i];
         const ingredients=game.needs[i]?.map(j=>names[j]+' ×1').join(' + ');
