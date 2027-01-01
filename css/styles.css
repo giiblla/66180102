@@ -3074,3 +3074,18 @@ body::before {
 #village .plot.unbuilt.can-unlock .sign small{background:#205333;color:white}
 
 #village .artisan .tap-tip{position:absolute;bottom:90%;left:50%;transform:translateX(-50%);background:#493024;color:#fff4cd;font:700 13px/1.5 system-ui;border-radius:10px;padding:1px 6px;pointer-events:none;white-space:nowrap}
+#village .supply-hint {
+  position:absolute; bottom:86%; left:50%; transform:translateX(-50%); pointer-events:none;
+  padding:2px 3px 2px 22px; border:2px solid #70351d; border-radius:14px;
+  background:#fff3ca 3px center/19px 19px no-repeat; color:#63270e;
+  font:800 clamp(12px,3cqw,15px)/18px system-ui; white-space:nowrap;
+  box-shadow:0 2px 3px #44241155;
+}
+#village .artisan:has(.tap-tip) .supply-hint {visibility:hidden}
+#village .artisan:focus-visible {outline:3px solid white;box-shadow:0 0 0 5px #452719;border-radius:40%}
+#village .plot .sign {width:88%;padding:3px 4px;line-height:1.15}
+#village .plot:not(.unbuilt) .sign {background:linear-gradient(#795032,#583519);opacity:1}
+#village .plot .sign b {white-space:normal;overflow-wrap:anywhere;font-size:clamp(11px,3cqw,15px);text-wrap:balance}
+#village .plot:not(.unbuilt) .sign small {font-size:clamp(10px,2.7cqw,13px);opacity:1}
+#village .plot .sign i {height:3px;background:#39210f}
+#village .plot .artisan {min-width:44px;min-height:44px}

@@ -393,6 +393,38 @@ window.GameModules.register("ui", (GM) => {
     };
   }
 
+  function missingInputs(z) {
+    const zs = core.state.zones[z.id];
+    if (zs.isWorking || zs.progress > 0) return [];
+    return Object.entries(core.recipeFor(z) || {})
+      .map(([id, qty]) => [id, qty - (core.state.stock[id] || 0)])
+      .filter(([, deficit]) => deficit > 0);
+  }
+
+  function shortageText(missing) {
+    return i18n.t('cat_short') + ' ' + missing.map(([id, qty]) => core.zoneName(id) + ' ×' + qty).join(', ');
+  }
+
+  function updateSupplyHint(worker, z) {
+    const missing = missingInputs(z);
+    const key = missing.join('|');
+    if ((worker.dataset.shortage || '') === key) return;
+    worker.dataset.shortage = key;
+    const label = i18n.t('help_cat') + ' · ' + core.zoneName(z.id);
+    worker.setAttribute('aria-label', missing.length ? label + '. ' + shortageText(missing) : label);
+    let hint = worker.querySelector('.supply-hint');
+    if (!missing.length) return hint?.remove();
+    if (!hint) {
+      hint = document.createElement('span');
+      hint.className = 'supply-hint';
+      hint.setAttribute('aria-hidden', 'true');
+      worker.appendChild(hint);
+    }
+    const [id, qty] = missing[0];
+    hint.style.backgroundImage = 'url(' + handmadeArt(data.getZone(id)) + ')';
+    hint.textContent = '×' + qty;
+  }
+
   function renderVillage(vp,list,island) {
     const s = core.state;
     const theme = island ? 'island' : s.theme;
@@ -425,13 +457,12 @@ window.GameModules.register("ui", (GM) => {
         else showToast(core.fmt(z.unlockCost)+' 💰');
       };
       const worker = plot.querySelector('.artisan');
+      if (worker) updateSupplyHint(worker, z);
       if (worker) worker.onclick = () => {
         const result = core.tapZone(z.id);
         if (!result.ok) {
-          const missing = Object.entries(core.recipeFor(z) || {})
-            .filter(([id, qty]) => (s.stock[id] || 0) < qty)
-            .map(([id, qty]) => core.zoneName(id) + ' ×' + (qty - (s.stock[id] || 0)));
-          return showToast(missing.length ? i18n.t('cat_short') + ' ' + missing.join(', ') : i18n.t('waiting'));
+          const missing = missingInputs(z);
+          return showToast(missing.length ? shortageText(missing) : i18n.t('waiting'));
         }
         const tip = worker.querySelector('.tap-tip') || document.createElement('span');
         tip.className = 'tap-tip';
@@ -2050,7 +2081,9 @@ window.GameModules.register("ui", (GM) => {
               const count = $('count-' + z.id);
               const amount = String(core.state.stock[z.id] || 0);
               if (count && count.textContent !== amount) count.textContent = amount;
-              $('map-location-' + z.id).classList.toggle('is-working', !!core.state.zones[z.id].isWorking);
+              const plot = $('map-location-' + z.id);
+              plot.classList.toggle('is-working', !!core.state.zones[z.id].isWorking);
+              updateSupplyHint(plot.querySelector('.artisan'), z);
             }
             if (el) el.style.width = `${Math.round(core.state.zones[z.id].progress * 100)}%`;
           }
